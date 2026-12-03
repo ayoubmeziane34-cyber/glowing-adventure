@@ -221,7 +221,6 @@
     .badge-blue { background: #e8f4fb; color: var(--ade-primary-dark); border: 1px solid #cfe9f7; }
     .empty-state { text-align: center; padding: 38px 16px !important; color: var(--muted) !important; }
 
-    /* A4 Flash InF'Eau Sheet Styling */
     .flash-a4-sheet {
       width: 100%;
       max-width: 794px;
@@ -263,7 +262,7 @@
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
       html, body { background: #fff !important; color: #000 !important; }
-      .sidebar, .topbar, .no-print, #internalAuthGate { display: none !important; }
+      .sidebar, .topbar, .no-print { display: none !important; }
       .app-main { margin: 0 !important; }
       .content { padding: 0 !important; max-width: none !important; }
       .card, .panel { border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
@@ -276,95 +275,8 @@
 </head>
 <body class="min-h-screen">
 
-  <!-- ==================== INTERNAL PLATFORM ACCESS GATE ==================== -->
-  <div id="internalAuthGate" class="fixed inset-0 z-[100] bg-gradient-to-br from-[#075f8c] via-[#0b6ea1] to-[#083344] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl shadow-2xl border border-sky-200 max-w-md w-full p-6 sm:p-8 space-y-5 my-auto">
-      <div class="text-center space-y-2">
-        <div class="w-16 h-16 rounded-2xl bg-[#e6f4fb] text-[#108bca] mx-auto flex items-center justify-center shadow-sm border border-sky-200">
-          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.5 5.4-7 9-7 12.2A7 7 0 0019 15.2C19 12 16.5 8.4 12 3z" />
-          </svg>
-        </div>
-        <span class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
-          🔒 منصة داخلية خاصة — وصول مقيد ومراقب
-        </span>
-        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">الجزائرية للمياه — وحدة برج بوعريريج</h1>
-        <p class="text-xs text-slate-500 font-semibold">بوابة خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
-      </div>
-
-      <div id="gateInAppBrowserWarn" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-900">
-        ⚠️ أنت تفتح الرابط من داخل متصفح تطبيق (ماسنجر/فيسبوك). اضغط على النقاط الثلاث <b>(⋮)</b> واختر <b>«الفتح في Chrome / Safari»</b> لتسجيل الدخول بسلاسة.
-      </div>
-
-      <!-- Pending Approval Screen -->
-      <div id="gatePendingApprovalBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-center space-y-3">
-        <div class="text-3xl">⏳</div>
-        <h2 class="text-base font-extrabold text-amber-950">حسابك قيد المراجعة وبانتظار موافقة المسؤول</h2>
-        <p id="gatePendingUserInfo" class="text-xs text-amber-900 font-semibold leading-relaxed"></p>
-        <p class="text-[11px] text-slate-600">بمجرد موافقة مدير المنصة على طلبك من غرفة التحكم، سيتم فتح محتوى الجداول لك تلقائياً.</p>
-        <div class="pt-2 flex items-center justify-center gap-2">
-          <button type="button" onclick="recheckCurrentUserApproval()" class="btn btn-primary btn-sm">تحديث حالة الموافقة</button>
-          <button type="button" onclick="gateLogoutUser()" class="btn btn-outline btn-sm">تسجيل الخروج</button>
-        </div>
-      </div>
-
-      <!-- Login / Register Tabs -->
-      <div id="gateAuthFormsWrapper" class="space-y-4">
-        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-          <button type="button" id="gateTabLoginBtn" onclick="switchGateTab('login')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-[#0b6ea1] shadow-xs transition">
-            تسجيل الدخول
-          </button>
-          <button type="button" id="gateTabRegisterBtn" onclick="switchGateTab('register')" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">
-            طلب إنشاء حساب جديد
-          </button>
-        </div>
-
-        <form id="gateLoginForm" onsubmit="handleInternalEmailLogin(event)" class="space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني المهني:</label>
-            <input type="email" id="gateLoginEmail" required placeholder="exemple@ade.dz أو gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
-            <input type="password" id="gateLoginPassword" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
-          </div>
-          <button type="submit" class="w-full btn btn-primary py-3 text-sm">دخول إلى المنصة الداخلية</button>
-        </form>
-
-        <form id="gateRegisterForm" onsubmit="handleInternalAccountRequest(event)" class="hidden space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل والمصلحة:</label>
-            <input type="text" id="gateRegName" required placeholder="مثال: أحمد بن علي — خلية الاتصال" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني:</label>
-            <input type="email" id="gateRegEmail" required placeholder="name@gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور (6 أحرف على الأقل):</label>
-            <input type="password" id="gateRegPassword" minlength="6" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
-          </div>
-          <button type="submit" class="w-full btn btn-success py-3 text-sm">إرسال طلب إنشاء الحساب للموافقة</button>
-        </form>
-
-        <div class="relative flex py-1 items-center">
-          <div class="flex-grow border-t border-slate-200"></div>
-          <span class="flex-shrink mx-3 text-[11px] font-bold text-slate-400">أو عبر حساب Google</span>
-          <div class="flex-grow border-t border-slate-200"></div>
-        </div>
-
-        <button type="button" onclick="handleGoogleAuthAction()" class="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm py-2.5 rounded-xl shadow-xs transition">
-          <span class="text-base font-black text-[#108bca]">G</span>
-          <span>المتابعة بحساب Google (للمدير والمستخدمين المعتمدين)</span>
-        </button>
-
-        <p id="gateStatusFeedback" class="text-center text-xs font-bold text-rose-600 min-h-[18px]"></p>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== PROTECTED APP SHELL ==================== -->
-  <div id="protectedAppShell" class="app-shell hidden">
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="protectedAppShell" class="app-shell">
     <!-- ==================== SIDEBAR ==================== -->
     <aside id="sidebar" class="sidebar no-print">
       <div class="sidebar-brand">
@@ -380,7 +292,7 @@
       </div>
       <nav id="sidebarNav" class="sidebar-nav"></nav>
       <div class="sidebar-footer">
-        <strong>منصة داخلية محمية ومعتمدة</strong><br />
+        <strong>منصة التسيير المعتمدة</strong><br />
         الحصيلة اليومية والشهرية والثلاثية<br />
         E.P. ALGERIENNE DES EAUX — BBA
       </div>
@@ -407,18 +319,22 @@
         </div>
         <div class="topbar-actions">
           <div id="cloudStatusBadge" class="hidden sm:flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-slate-200">
-            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span id="cloudStatusText">متصل</span>
+            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="cloudStatusText">وضع محلي</span>
             <span id="headerSavedCount" class="bg-white text-[#108bca] font-extrabold px-2 py-0.5 rounded-lg mr-1">0 محفوظ</span>
           </div>
+
+          <button type="button" id="googleSignInHeaderBtn" onclick="handleGoogleAuthAction()" class="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-3 py-2 rounded-xl shadow-xs transition">
+            <span class="text-sm font-black text-[#108bca]">G</span>
+            <span>دخول Google</span>
+          </button>
 
           <button type="button" onclick="openFlashGeneratorView()" class="flex items-center gap-1.5 bg-[#108bca] hover:bg-[#0b6ea1] text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
             <span>⚡ مولّد Flash Inf'EAU</span>
           </button>
 
           <button type="button" id="btnControlRoomHeader" onclick="openControlRoom()" class="relative flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
-            <span>غرفة التحكم والمستخدمين</span>
-            <span id="pendingUsersBadgeCount" class="hidden bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+            <span>غرفة التحكم والمحاكي</span>
           </button>
 
           <button type="button" onclick="openExcelLabView()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
@@ -427,10 +343,6 @@
 
           <button type="button" onclick="openPresentationView()" class="flex items-center gap-1.5 bg-gradient-to-l from-indigo-600 to-sky-600 hover:opacity-95 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
             <span>العرض التقديمي</span>
-          </button>
-
-          <button type="button" onclick="gateLogoutUser()" class="flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs px-3 py-2 rounded-xl transition">
-            <span>خروج</span>
           </button>
 
           <button id="btnBackHome" onclick="navigateHome()" class="hidden items-center gap-2 btn btn-outline btn-sm">
@@ -446,15 +358,15 @@
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div class="space-y-1">
                 <div class="inline-flex items-center gap-2 text-xs font-bold text-[#108bca] bg-[#e6f4fb] px-3 py-1 rounded-full">
-                  <span>لوحة القيادة الداخلية المعتمدة</span>
+                  <span>لوحة القيادة الرئيسية</span>
                   <span>•</span>
-                  <span id="activeRoleBannerLabel">مرحباً بك في فضاء العمل المشترك</span>
+                  <span>9 صفحات رسمية مترابطة</span>
                 </div>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
                   اختر الصفحة للعمل عليها أو صدّر الحصيلة الرسمية
                 </h2>
                 <p class="text-xs sm:text-sm text-slate-600">
-                  جميع الجداول مترابطة آلياً ومؤمنة في قاعدة بيانات الوحدة المشتركة: الإدخال في <strong class="text-[#108bca]">Bilan du cato</strong> يغذّي تلقائياً <strong class="text-[#108bca]">Bilan trimest</strong>، وتصميم <strong class="text-sky-700">Flash Inf'EAU</strong> يُصدَّر Word ويُسجَّل تلقائياً في الجدول.
+                  جميع الجداول مترابطة آلياً: الإدخال اليومي في <strong class="text-[#108bca]">Bilan du cato</strong> يغذّي تلقائياً جدول <strong class="text-[#108bca]">Bilan trimest</strong>، وتصدير Excel ينشئ مصنفاً متكاملاً بنفس التسميات الرسمية.
                 </p>
               </div>
 
@@ -494,10 +406,6 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="openFlashGeneratorView()" class="flex items-center gap-2 bg-[#108bca] hover:bg-[#0b6ea1] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition active:scale-95">
-                  <span>⚡ تصميم نشرية Flash Inf'EAU آلياً</span>
-                </button>
-
                 <button onclick="exportFullWorkbookXLSX()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition active:scale-95">
                   <span>تصدير الحصيلة الكاملة Excel (.xlsx)</span>
                 </button>
@@ -559,7 +467,7 @@
               <select id="quickSheetSwitcher" onchange="openSheet(this.value)" class="rounded-xl border border-slate-300 bg-[#f4f9fc] px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-[#108bca]"></select>
 
               <button type="button" id="btnOpenFlashGenFromSheet" onclick="openFlashGeneratorView()" class="hidden items-center gap-1.5 bg-[#108bca] hover:bg-[#0b6ea1] text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-sm transition active:scale-95">
-                <span>⚡ إنشاء نشرية Flash Inf'EAU مصورة</span>
+                <span>⚡ تصميم نشرية Flash Inf'EAU مصورة</span>
               </button>
 
               <button type="button" id="btnToggleMonthExcelMode" onclick="toggleMonthlyInlineExcelMode()" class="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-sm transition active:scale-95">
@@ -768,17 +676,17 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 3: FLASH INF'EAU STUDIO GENERATOR ==================== -->
+        <!-- ==================== CUSTOMIZABLE FLASH INF'EAU STUDIO ==================== -->
         <section id="flashGeneratorView" class="hidden space-y-5">
           <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 fade-up">
             <div>
               <div class="inline-flex items-center gap-2 text-xs font-bold text-[#0b6ea1] bg-[#e6f4fb] px-3 py-1 rounded-full">
-                <span>⚡ استوديو التصميم الآلي للنشرية الإعلامية</span>
+                <span>⚡ استوديو التصميم القابل للتخصيص الكامل</span>
                 <span>•</span>
-                <span>ترقيم سنوي تلقائي يعود إلى 01 مع كل عام جديد</span>
+                <span>ترقيم سنوي تلقائي يعود إلى 01 مع بداية كل عام</span>
               </div>
-              <h2 class="text-xl font-extrabold text-slate-900 mt-1">مولّد نشرية Flash Inf'EAU الرسمي (Word + جدول المتابعة)</h2>
-              <p class="text-xs text-slate-600 mt-0.5">أدخل العنوان، النص التحريري، وارفع 1 إلى 4 صور ميدانية؛ تقوم المنصة بتركيب القالب الأزرق الرسمي، منحه الرقم التسلسلي للسنة تلقائياً، تصديره بصيغة Word (.doc)، وإدراجه في جدول <b>Flache InF'Eau</b>.</p>
+              <h2 class="text-xl font-extrabold text-slate-900 mt-1">مولّد نشرية Flash Inf'EAU (تحكم كامل في الشعارات والألوان والورقة)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">ارفع شعار الترويسة وشعار المؤسسة الخاص بك (يُحفظان تلقائياً)، اختر الألوان وحجم الخط، أضف الصور والتعبير، ثم حمّل الملف بصيغة Word (.doc) أو اطبعه مباشرة.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-outline btn-sm">عرض جدول Flache InF'Eau</button>
@@ -789,10 +697,9 @@
           </div>
 
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <!-- Left Controls Form -->
             <div class="xl:col-span-5 card panel no-print space-y-4">
               <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 class="text-sm font-extrabold text-slate-900">بيانات النشرية والصور الميدانية</h3>
+                <h3 class="text-sm font-extrabold text-slate-900">1. محتوى النشرية والصور الميدانية</h3>
                 <span id="flashAutoNumBadge" class="badge badge-blue">الرقم التلقائي: 01 / 2026</span>
               </div>
 
@@ -808,47 +715,90 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">العنوان الرئيسي للنشرية (يظهر داخل الشريط الأزرق):</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">العنوان الرئيسي للنشرية:</label>
                 <input type="text" id="flashGenTitle" oninput="renderFlashInfeauPreview()" placeholder="مثال: المؤسسة ضيف الإذاعة المحلية (حصة مضامين)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-extrabold" />
               </div>
 
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">الفقرة الافتتاحية (أعلى الصور):</label>
-                <textarea id="flashGenLeadText" rows="4" oninput="renderFlashInfeauPreview()" placeholder="اكتب الفقرة التمهيدية للنشاط هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm leading-relaxed"></textarea>
+                <textarea id="flashGenLeadText" rows="3" oninput="renderFlashInfeauPreview()" placeholder="اكتب الفقرة التمهيدية للنشاط هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm leading-relaxed"></textarea>
               </div>
 
-              <div class="space-y-2 bg-[#f4f9fc] p-3.5 rounded-2xl border border-sky-200">
+              <div class="space-y-2 bg-[#f4f9fc] p-3 rounded-2xl border border-sky-200">
                 <div class="flex items-center justify-between">
-                  <label class="text-xs font-extrabold text-[#0b6ea1]">الصور الميدانية (اختر حتى 4 صور):</label>
+                  <label class="text-xs font-extrabold text-[#0b6ea1]">الصور الميدانية (1 إلى 4 صور):</label>
                   <button type="button" onclick="clearFlashGenPhotos()" class="text-[11px] font-bold text-rose-600 hover:underline">مسح الصور</button>
                 </div>
-                <input type="file" id="flashGenPhotosInput" accept="image/*" multiple onchange="handleFlashPhotosUpload(event)" class="w-full text-xs font-bold text-slate-700 file:mr-0 file:ml-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-[#108bca] file:text-white hover:file:bg-[#0b6ea1] cursor-pointer" />
+                <input type="file" id="flashGenPhotosInput" accept="image/*" multiple onchange="handleFlashPhotosUpload(event)" class="w-full text-xs font-bold text-slate-700 file:ml-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-[#108bca] file:text-white cursor-pointer" />
                 <div id="flashThumbsBar" class="grid grid-cols-4 gap-2 pt-1"></div>
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">الفقرة الختامية / المحاور المتناولة (أسفل الصور):</label>
-                <textarea id="flashGenClosingText" rows="4" oninput="renderFlashInfeauPreview()" placeholder="اكتب تفاصيل المحاور أو الفقرة الختامية هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm leading-relaxed"></textarea>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الفقرة الختامية (أسفل الصور):</label>
+                <textarea id="flashGenClosingText" rows="3" oninput="renderFlashInfeauPreview()" placeholder="اكتب تفاصيل المحاور أو الفقرة الختامية هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm leading-relaxed"></textarea>
               </div>
 
-              <div class="pt-2 flex flex-wrap items-center gap-2">
+              <!-- Template Customization Studio -->
+              <div class="pt-3 border-t border-slate-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">2. تخصيص الورقة النموذجية والشعارات (يُحفظ تلقائياً)</h4>
+                  <button type="button" onclick="resetFlashTemplateDefaults()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600">استعادة الافتراضي</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">رفع صورة ترويسة Flash Inf'EAU:</label>
+                    <input type="file" accept="image/*" onchange="uploadFlashCustomBanner(event)" class="w-full text-[11px] font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">رفع شعار الوحدة (ADE Logo):</label>
+                    <input type="file" accept="image/*" onchange="uploadFlashCustomUnitLogo(event)" class="w-full text-[11px] font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">اسم الوحدة في التذييل:</label>
+                    <input type="text" id="flashTplUnitName" oninput="saveFlashTemplateSettings()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">تخطيط الصور:</label>
+                    <select id="flashTplPhotoLayout" onchange="saveFlashTemplateSettings()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold">
+                      <option value="grid2">شبكة صورتين في الصف (2x2)</option>
+                      <option value="single">صورة عريضة تحت بعضها</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">لون شريط العنوان:</label>
+                    <div class="flex items-center gap-2">
+                      <input type="color" id="flashTplTitleBg" onchange="saveFlashTemplateSettings()" class="h-7 w-10 rounded cursor-pointer border border-slate-300" />
+                      <input type="color" id="flashTplTitleColor" onchange="saveFlashTemplateSettings()" class="h-7 w-10 rounded cursor-pointer border border-slate-300" title="لون خط العنوان" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">حجم خط العنوان / النص:</label>
+                    <div class="flex items-center gap-1.5">
+                      <input type="number" min="13" max="28" id="flashTplTitleSize" oninput="saveFlashTemplateSettings()" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-center" />
+                      <input type="number" min="11" max="22" id="flashTplBodySize" oninput="saveFlashTemplateSettings()" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-center" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-1 flex flex-wrap items-center gap-2">
                 <button type="button" onclick="saveFlashInfeauToPlatform()" class="flex-1 btn btn-success py-3 text-xs sm:text-sm">
-                  ✅ اعتماد وحفظ في جدول Flache InF'Eau
+                  ✅ حفظ وترحيل لجدول Flache InF'Eau
                 </button>
                 <button type="button" onclick="downloadFlashInfeauWordDoc()" class="flex-1 btn btn-primary py-3 text-xs sm:text-sm">
-                  📥 تصدير ملف Word (.doc)
+                  📥 تحميل ملف Word (.doc)
                 </button>
               </div>
             </div>
 
-            <!-- Right Live A4 Preview -->
             <div class="xl:col-span-7 overflow-x-auto pb-4">
               <div id="flashA4LivePreview" class="flash-a4-sheet"></div>
             </div>
           </div>
         </section>
 
-        <!-- ==================== VIEW 4: FREE EXCEL WORKSPACE ==================== -->
+        <!-- ==================== VIEW 3: FREE EXCEL WORKSPACE ==================== -->
         <section id="excelLabView" class="hidden space-y-5">
           <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 fade-up">
             <div>
@@ -1045,44 +995,45 @@
     </div>
   </div>
 
-  <!-- Admin Control Room, Users Approval & Live Simulator Modal -->
+  <!-- Admin Control Room & Live Simulator Modal -->
   <div id="controlRoomModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
     <div class="card modal-card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <span class="badge badge-blue">غرفة التحكم والإدارة الخاصة</span>
-          <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">الموافقة على الحسابات الجديدة، إدارة النماذج، والربط السحابي</h4>
+          <span class="badge badge-blue">غرفة التحكم والمحاكي المباشر</span>
+          <h4 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">إدارة النماذج، المحاكي المباشر للتنفيذ، والربط السحابي</h4>
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" onclick="lockAdminSession()" class="btn btn-outline btn-sm">قفل الجلسة</button>
           <button type="button" onclick="closeControlRoom()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="tabBtnUsers" onclick="switchControlTab('users')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white">1. طلبات الحسابات والمستخدمون</button>
-        <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">2. تعديل النماذج المعتمدة</button>
-        <button type="button" id="tabBtnSimulator" onclick="switchControlTab('simulator')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">3. المحاكي المباشر للتنفيذ</button>
-        <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">4. الربط السحابي (Firebase)</button>
-      </div>
+      <!-- Admin Login Gate -->
+      <form id="adminLoginGate" onsubmit="handleAdminLogin(event)" class="bg-slate-50 p-6 rounded-2xl border border-slate-200 max-w-md mx-auto w-full space-y-3 my-4">
+        <p class="text-sm font-extrabold text-slate-900 text-center">تسجيل الدخول إلى غرفة التحكم</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم:</label>
+          <input type="text" id="adminLoginUser" value="admin" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" dir="ltr" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
+          <input type="password" id="adminLoginPass" placeholder="••••" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" dir="ltr" />
+        </div>
+        <button type="submit" class="w-full btn btn-primary">دخول وتفعيل الصلاحيات</button>
+      </form>
 
-      <div class="overflow-auto flex-1 space-y-4 pr-1">
-        <!-- Tab 1: Users & Access Approvals -->
-        <div id="controlTabUsers" class="space-y-4">
-          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h5 class="text-sm font-extrabold text-[#0b6ea1]">إدارة صلاحيات الدخول والموافقة على الحسابات الجديدة</h5>
-                <p class="text-xs text-slate-600 mt-0.5">أي مستخدم يطلب إنشاء حساب جديد يظهر هنا بحالة <b>«بانتظار الموافقة»</b>، ولا يمكنه رؤية الجداول حتى تضغط على <b>«موافقة وتفعيل»</b>.</p>
-              </div>
-              <span class="badge badge-blue">المدير العام: ayoubmeziane34@gmail.com</span>
-            </div>
-
-            <div id="usersApprovalTableContainer" class="overflow-x-auto bg-white rounded-xl border border-slate-200"></div>
-          </div>
+      <!-- Admin Unlocked Workspace -->
+      <div id="adminUnlockedBody" class="hidden overflow-auto flex-1 space-y-4 pr-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white">1. تعديل النماذج المعتمدة والجداول</button>
+          <button type="button" id="tabBtnSimulator" onclick="switchControlTab('simulator')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">2. المحاكي المباشر للتنفيذ</button>
+          <button type="button" id="tabBtnSecurity" onclick="switchControlTab('security')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">3. كلمة السر والحماية</button>
+          <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">4. الربط السحابي (Firebase + Google)</button>
         </div>
 
-        <!-- Tab 2: Schema & Approved Models -->
-        <div id="controlTabSchema" class="hidden space-y-4">
+        <!-- Tab 1: Schema & Approved Models -->
+        <div id="controlTabSchema" class="space-y-4">
           <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
             <h5 class="text-sm font-extrabold text-[#0b6ea1]">إضافة عمود / حقل جديد لأي نموذج معتمد</h5>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1129,7 +1080,7 @@
           </div>
         </div>
 
-        <!-- Tab 3: Live Simulator -->
+        <!-- Tab 2: Live Simulator -->
         <div id="controlTabSimulator" class="hidden space-y-4">
           <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1145,13 +1096,29 @@
           <div id="simPreviewOutput" class="text-xs"></div>
         </div>
 
+        <!-- Tab 3: Security -->
+        <div id="controlTabSecurity" class="hidden space-y-4">
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 max-w-md space-y-3">
+            <h5 class="text-sm font-extrabold text-slate-900">تحديث بيانات الدخول لغرفة التحكم</h5>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم الجديد:</label>
+              <input type="text" id="secNewUser" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" dir="ltr" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور الجديدة:</label>
+              <input type="password" id="secNewPass" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" dir="ltr" />
+            </div>
+            <button type="button" onclick="updateAdminCredentials()" class="btn btn-primary btn-sm">حفظ بيانات الدخول الجديدة</button>
+          </div>
+        </div>
+
         <!-- Tab 4: Cloud Sync -->
         <div id="controlTabCloud" class="hidden space-y-4">
           <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h5 class="text-sm font-extrabold text-[#0b6ea1]">الربط السحابي المشترك للوحدة (Firebase)</h5>
-                <p class="text-xs text-slate-600 mt-0.5">جميع المستخدمين المعتمدين يشاركون نفس قاعدة بيانات الوحدة <b>adebilans</b> في الوقت الفعلي.</p>
+                <h5 class="text-sm font-extrabold text-[#0b6ea1]">الربط المباشر مع Firebase و Google من الواجهة</h5>
+                <p class="text-xs text-slate-600 mt-0.5">ألصق كود firebaseConfig من لوحة Firebase ليتم تفعيل الحفظ الفوري والمزامنة مع حسابك Google.</p>
               </div>
               <span id="cloudModalStatusPill" class="badge badge-blue">مربوط بمشروع adebilans</span>
             </div>
@@ -1162,21 +1129,34 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
+                <input type="checkbox" id="cloudEnabledToggle" checked class="rounded text-[#108bca]" />
+                <span>تفعيل المزامنة السحابية التلقائية والتسجيل بـ Google</span>
+              </label>
+
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="saveAndConnectFirebaseFromUI()" class="btn btn-primary btn-sm">حفظ وتحديث الربط</button>
+                <button type="button" onclick="saveAndConnectFirebaseFromUI()" class="btn btn-primary btn-sm">حفظ وتفعيل الربط الآن</button>
                 <button type="button" onclick="pushAllLocalDataToCloud()" class="btn btn-success btn-sm">رفع كل البيانات المحلية للسحابة</button>
               </div>
             </div>
 
             <div id="cloudDiagnosticBox" class="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-extrabold text-slate-800">النطاق الحالي (Domain):</span>
+                <span class="font-extrabold text-slate-800">النطاق الحالي الواجب إضافته في Firebase:</span>
                 <div class="flex items-center gap-1.5">
                   <code id="currentHostDomainLabel" dir="ltr" class="bg-slate-100 px-2 py-0.5 rounded font-mono text-[#0b6ea1] font-bold"></code>
                   <button type="button" onclick="copyCurrentDomainForFirebase()" class="btn btn-outline btn-sm py-1 px-2 text-[11px]">نسخ النطاق</button>
                 </div>
               </div>
-              <p id="cloudDiagnosticMsg" class="text-[11px] font-bold text-slate-600">تأكد من تفعيل Email/Password و Google في Firebase Authentication.</p>
+              <p id="cloudDiagnosticMsg" class="text-[11px] font-bold text-slate-600">اضغط «دخول Google» لبدء المزامنة السحابية.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-sky-200/70">
+              <div id="googleUserSummary" class="text-xs font-bold text-slate-700">حساب Google المتصل حالياً: غير متصل</div>
+              <button type="button" id="googleSignInModalBtn" onclick="handleGoogleAuthAction()" class="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-4 py-2 rounded-xl shadow-xs transition">
+                <span class="text-sm font-black text-[#108bca]">G</span>
+                <span>تسجيل الدخول بحساب Google</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1224,32 +1204,18 @@
 
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      GoogleAuthProvider,
-      signInWithPopup,
-      signInWithRedirect,
-      getRedirectResult,
-      signInWithEmailAndPassword,
-      createUserWithEmailAndPassword,
-      updateProfile,
-      onAuthStateChanged,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // ==================== 1. CONFIG & ADMIN MASTER EMAIL ====================
-    const MASTER_ADMIN_EMAIL = 'ayoubmeziane34@gmail.com';
-    const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
-
+    // ==================== 1. CONFIG & OFFICIAL SHEETS ====================
     const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyC7fdtRQkqSIOXQH4J1sdVY10aa9OMyUs",
+      apiKey: "AIzaSyC7fdtRQkqSIOXQH4J1sdVY10aa90MyUs",
       authDomain: "adebilans.firebaseapp.com",
       projectId: "adebilans",
       storageBucket: "adebilans.firebasestorage.app",
       messagingSenderId: "321387741464",
       appId: "1:321387741464:web:fa828e5ee2ccafa8af5e6d",
-      measurementId: "G-BEW36ZXNN1"
+      measurementId: "G-8EW36ZXNN1"
     };
 
     const SHEETS_META = [
@@ -1338,6 +1304,8 @@
     let records = [];
     let monthObsMap = {};
     let adminConfig = {
+      user: 'admin',
+      pass: '1234',
       fbTotalFollowers: 16631,
       customFields: {},
       customSheets: [],
@@ -1356,18 +1324,29 @@
     let currentSlideIdx = 0;
     let parsedPasteRowsCache = [];
     let simDraftRecord = null;
+    let isAdminUnlocked = false;
     let isMonthlyInlineExcelActive = false;
     let inlineMonthMatrix = [];
     let excelLabSelectedModelId = 'custom_new';
     let excelLabMatrix = Array.from({ length: 12 }, () => Array(7).fill(''));
     let flashGenPhotosDataUrls = [];
+    const DEFAULT_FLASH_TEMPLATE = {
+      customBannerDataUrl: '',
+      customUnitLogoDataUrl: '',
+      unitNameLine1: 'الجزائرية للمياه',
+      unitNameLine2: 'وحدة برج بوعريريج',
+      titleBg: '#0284c7',
+      titleColor: '#ffffff',
+      titleSize: 18,
+      bodySize: 14.5,
+      photoLayout: 'grid2'
+    };
+    let flashTemplateConfig = { ...DEFAULT_FLASH_TEMPLATE };
 
     let firebaseAppInstance = null;
     let firebaseAuthInstance = null;
     let firebaseDbInstance = null;
     let firebaseUser = null;
-    let currentUserProfile = null;
-    let allPlatformUsers = [];
     let unsubscribeCloudRecords = null;
     let unsubscribeUsersList = null;
     let unsubscribeMyProfile = null;
@@ -1519,7 +1498,7 @@
         fbEl.textContent = '';
         await evaluateUserAccessAndSync(cred.user);
       } catch (err) {
-        let msg = 'بيانات الدخول غير صحيحة أو الحساب غير موجود.';
+        let msg = err?.message || 'بيانات الدخول غير صحيحة أو الحساب غير موجود.';
         if (err?.code === 'auth/operation-not-allowed') {
           msg = 'يجب تفعيل خيار Email/Password في لوحة Firebase Authentication > Sign-in method.';
         } else if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
@@ -1658,9 +1637,10 @@
           const parsedAdmin = JSON.parse(rawAdmin);
           adminConfig = { ...adminConfig, ...parsedAdmin };
         }
-        if (!adminConfig.firebaseConfigRaw || !adminConfig.firebaseConfigRaw.trim()) {
+        if (!adminConfig.firebaseConfigRaw || adminConfig.firebaseConfigRaw.includes('10aa9OMyUs') || !adminConfig.firebaseConfigRaw.trim()) {
           adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
           adminConfig.cloudEnabled = true;
+          persistLocalCache();
         }
       } catch (_) {}
     }
@@ -1731,24 +1711,39 @@
     function updateCloudStatusUI() {
       const dot = document.getElementById('cloudStatusDot');
       const txt = document.getElementById('cloudStatusText');
+      const headerBtn = document.getElementById('googleSignInHeaderBtn');
+      const modalBtn = document.getElementById('googleSignInModalBtn');
+      const userSummary = document.getElementById('googleUserSummary');
+      const pill = document.getElementById('cloudModalStatusPill');
       const domainEl = document.getElementById('currentHostDomainLabel');
       if (domainEl) domainEl.textContent = window.location.hostname || 'localhost';
 
-      if (firebaseUser) {
+      if (firebaseUser && !firebaseUser.isAnonymous && firebaseDbInstance) {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        if (txt) txt.textContent = firebaseUser.email || 'متصل';
+        if (txt) txt.textContent = firebaseUser.email || 'متصل بـ Google';
+        if (headerBtn) headerBtn.innerHTML = `<span class="text-emerald-600 font-black">✓</span><span>${escapeHtml((firebaseUser.email || '').split('@')[0])}</span>`;
+        if (modalBtn) modalBtn.innerHTML = `<span>تسجيل الخروج من Google</span>`;
+        if (userSummary) userSummary.textContent = `حساب Google المتصل حالياً: ${firebaseUser.displayName || ''} (${firebaseUser.email || ''})`;
+        if (pill) pill.textContent = 'متصل بحساب Google + السحابة';
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (txt) txt.textContent = 'وضع محلي';
+        if (headerBtn) headerBtn.innerHTML = `<span class="text-sm font-black text-[#108bca]">G</span><span>دخول Google</span>`;
+        if (modalBtn) modalBtn.innerHTML = `<span class="text-sm font-black text-[#108bca]">G</span><span>تسجيل الدخول بحساب Google</span>`;
+        if (userSummary) userSummary.textContent = 'حساب Google المتصل حالياً: غير متصل';
+        if (pill) pill.textContent = 'في انتظار تسجيل الدخول بـ Google';
       }
     }
 
-    function attachSharedOrgCloudListener() {
+    function attachCloudRealtimeListener() {
       if (!firebaseDbInstance || !firebaseUser) return;
       if (unsubscribeCloudRecords) unsubscribeCloudRecords();
 
-      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records');
+      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records');
       unsubscribeCloudRecords = onSnapshot(
         colRef,
         (snapshot) => {
-          setCloudDiagnostic(`متصل بقاعدة بيانات الوحدة (${firebaseUser.email || ''}) — السجلات: ${snapshot.size}`, 'success');
+          setCloudDiagnostic(`متصل بقاعدة البيانات Firestore (${firebaseUser.email || ''}) — السجلات: ${snapshot.size}`, 'success');
           if (snapshot.empty) {
             if (records.length === 0 && !window._seeded2026) {
               window._seeded2026 = true;
@@ -1782,10 +1777,7 @@
     async function syncSingleRecordToCloud(rec) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', rec.id), {
-          ...rec,
-          updatedBy: firebaseUser.email || firebaseUser.uid
-        });
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', rec.id), rec);
       } catch (e) {
         showToast(`فشل الحفظ السحابي: ${e?.message || e}`, 'error');
       }
@@ -1794,14 +1786,14 @@
     async function deleteSingleRecordFromCloud(id) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
+        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', id));
       } catch (_) {}
     }
 
     async function syncMonthObsToCloud(ym, val) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', `obs_${ym}`), {
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', `obs_${ym}`), {
           recordType: 'month_obs',
           ym,
           obs: val
@@ -1811,6 +1803,10 @@
 
     async function initDynamicFirebase(notify = false) {
       try {
+        if (!adminConfig.cloudEnabled) {
+          updateCloudStatusUI();
+          return;
+        }
         const cfg = parseFirebaseConfigInput(adminConfig.firebaseConfigRaw) || DEFAULT_FIREBASE_CONFIG;
         if (getApps().length > 0) {
           for (const existingApp of getApps()) {
@@ -1825,20 +1821,24 @@
           const redir = await getRedirectResult(firebaseAuthInstance);
           if (redir?.user) firebaseUser = redir.user;
         } catch (redirErr) {
-          document.getElementById('gateStatusFeedback').textContent = `خطأ أثناء الدخول: ${redirErr?.message || redirErr}`;
+          setCloudDiagnostic(`خطأ أثناء العودة من Google: ${redirErr?.message || redirErr}`, 'error');
         }
 
-        onAuthStateChanged(firebaseAuthInstance, async (user) => {
+        onAuthStateChanged(firebaseAuthInstance, (user) => {
           firebaseUser = user || null;
           updateCloudStatusUI();
           if (user) {
-            await evaluateUserAccessAndSync(user);
+            attachCloudRealtimeListener();
           } else {
-            showGateState('login');
+            if (unsubscribeCloudRecords) unsubscribeCloudRecords();
+            if (records.length === 0 && !window._seeded2026) {
+              window._seeded2026 = true;
+              seedSampleData2026(false);
+            }
           }
         });
 
-        if (notify) showToast(`تم تحديث الربط مع مشروع (${cfg.projectId}) بنجاح!`, 'success');
+        if (notify) showToast(`تم الاتصال بمشروع Firebase (${cfg.projectId}) بنجاح!`, 'success');
       } catch (err) {
         if (notify) showToast(`خطأ في إعدادات Firebase: ${err?.message || err}`, 'error');
       }
@@ -1846,14 +1846,18 @@
 
     window.saveAndConnectFirebaseFromUI = async function () {
       const raw = document.getElementById('firebaseConfigInput').value.trim();
-      if (!raw) return;
+      const enabled = document.getElementById('cloudEnabledToggle').checked;
       adminConfig.firebaseConfigRaw = raw;
+      adminConfig.cloudEnabled = enabled;
       persistLocalCache();
       await initDynamicFirebase(true);
     };
 
     window.pushAllLocalDataToCloud = async function () {
-      if (!firebaseDbInstance || !firebaseUser) return;
+      if (!firebaseDbInstance || !firebaseUser) {
+        showToast('يرجى تسجيل الدخول بحساب Google أولاً لرفع البيانات.', 'warning');
+        return;
+      }
       let pushed = 0;
       for (const rec of records) {
         await syncSingleRecordToCloud(rec);
@@ -1862,29 +1866,24 @@
       for (const [ym, val] of Object.entries(monthObsMap)) {
         await syncMonthObsToCloud(ym, val);
       }
-      showToast(`تم رفع ومزامنة ${pushed} سجل إلى قاعدة بيانات الوحدة المشتركة!`, 'success');
+      showToast(`تم رفع ومزامنة ${pushed} سجل إلى سحابة Firebase بنجاح!`, 'success');
     };
-
-    function isInAppMobileBrowser() {
-      return /FBAN|FBAV|Instagram|Messenger|Telegram|WhatsApp|Line|wv\)/i.test(navigator.userAgent || '');
-    }
-
-    function isMobileDevice() {
-      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
-    }
 
     window.handleGoogleAuthAction = async function () {
       if (!firebaseAuthInstance) await initDynamicFirebase(false);
       if (!firebaseAuthInstance) return;
       try {
-        if (isInAppMobileBrowser()) {
-          document.getElementById('gateInAppBrowserWarn')?.classList.remove('hidden');
+        if (firebaseUser && !firebaseUser.isAnonymous) {
+          await signOut(firebaseAuthInstance);
+          firebaseUser = null;
+          updateCloudStatusUI();
+          showToast('تم تسجيل الخروج من حساب Google.', 'info');
           return;
         }
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
 
-        if (isMobileDevice()) {
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')) {
           await signInWithRedirect(firebaseAuthInstance, provider);
           return;
         }
@@ -1892,7 +1891,9 @@
         try {
           const res = await signInWithPopup(firebaseAuthInstance, provider);
           firebaseUser = res.user;
-          await evaluateUserAccessAndSync(res.user);
+          updateCloudStatusUI();
+          attachCloudRealtimeListener();
+          showToast(`مرحباً ${res.user.displayName || res.user.email}! تم الاتصال بالسحابة بنجاح.`, 'success');
         } catch (popupErr) {
           if (
             popupErr?.code === 'auth/popup-blocked' ||
@@ -1910,12 +1911,93 @@
         if (err?.code === 'auth/unauthorized-domain') {
           detail = `النطاق (${host}) غير مضاف في Firebase Authorized domains`;
         }
-        document.getElementById('gateStatusFeedback').textContent = detail;
+        setCloudDiagnostic(detail, 'error');
         showToast(detail, 'error');
       }
     };
 
     // ==================== 4. FLASH INF'EAU AUTOMATIC GENERATOR ====================
+    function loadFlashTemplateConfig() {
+      try {
+        const raw = localStorage.getItem('ade_bba_flash_template_v1');
+        if (raw) flashTemplateConfig = { ...DEFAULT_FLASH_TEMPLATE, ...JSON.parse(raw) };
+      } catch (_) {}
+    }
+
+    function persistFlashTemplateConfig() {
+      try {
+        localStorage.setItem('ade_bba_flash_template_v1', JSON.stringify(flashTemplateConfig));
+      } catch (_) {}
+    }
+
+    function syncFlashTemplateInputsFromState() {
+      const uEl = document.getElementById('flashTplUnitName');
+      const lEl = document.getElementById('flashTplPhotoLayout');
+      const bgEl = document.getElementById('flashTplTitleBg');
+      const cEl = document.getElementById('flashTplTitleColor');
+      const tsEl = document.getElementById('flashTplTitleSize');
+      const bsEl = document.getElementById('flashTplBodySize');
+      if (uEl) uEl.value = `${flashTemplateConfig.unitNameLine1} - ${flashTemplateConfig.unitNameLine2}`;
+      if (lEl) lEl.value = flashTemplateConfig.photoLayout || 'grid2';
+      if (bgEl) bgEl.value = flashTemplateConfig.titleBg || '#0284c7';
+      if (cEl) cEl.value = flashTemplateConfig.titleColor || '#ffffff';
+      if (tsEl) tsEl.value = flashTemplateConfig.titleSize || 18;
+      if (bsEl) bsEl.value = flashTemplateConfig.bodySize || 14.5;
+    }
+
+    window.saveFlashTemplateSettings = function () {
+      const unitRaw = (document.getElementById('flashTplUnitName')?.value || '').trim();
+      if (unitRaw.includes('-')) {
+        const parts = unitRaw.split('-');
+        flashTemplateConfig.unitNameLine1 = parts[0].trim();
+        flashTemplateConfig.unitNameLine2 = parts.slice(1).join('-').trim();
+      } else if (unitRaw) {
+        flashTemplateConfig.unitNameLine1 = unitRaw;
+        flashTemplateConfig.unitNameLine2 = '';
+      }
+      flashTemplateConfig.photoLayout = document.getElementById('flashTplPhotoLayout')?.value || 'grid2';
+      flashTemplateConfig.titleBg = document.getElementById('flashTplTitleBg')?.value || '#0284c7';
+      flashTemplateConfig.titleColor = document.getElementById('flashTplTitleColor')?.value || '#ffffff';
+      flashTemplateConfig.titleSize = Number(document.getElementById('flashTplTitleSize')?.value || 18);
+      flashTemplateConfig.bodySize = Number(document.getElementById('flashTplBodySize')?.value || 14.5);
+      persistFlashTemplateConfig();
+      renderFlashInfeauPreview();
+    };
+
+    window.uploadFlashCustomBanner = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        flashTemplateConfig.customBannerDataUrl = e.target.result;
+        persistFlashTemplateConfig();
+        renderFlashInfeauPreview();
+        showToast('تم اعتماد وحفظ ترويسة Flash Inf\'EAU الخاصة بك!', 'success');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.uploadFlashCustomUnitLogo = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        flashTemplateConfig.customUnitLogoDataUrl = e.target.result;
+        persistFlashTemplateConfig();
+        renderFlashInfeauPreview();
+        showToast('تم اعتماد وحفظ شعار الوحدة الخاص بك!', 'success');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.resetFlashTemplateDefaults = function () {
+      flashTemplateConfig = { ...DEFAULT_FLASH_TEMPLATE };
+      persistFlashTemplateConfig();
+      syncFlashTemplateInputsFromState();
+      renderFlashInfeauPreview();
+      showToast('تمت استعادة الإعدادات الافتراضية للورقة.', 'info');
+    };
+
     function getNextAnnualFlashNumber(yearStr) {
       const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
       const sameYearItems = records.filter((r) => r.sheetId === 'flache_infeau' && (r.data?.date || '').startsWith(yr));
@@ -1932,6 +2014,7 @@
     }
 
     function getFlashHeaderBannerSvgDataUri() {
+      if (flashTemplateConfig.customBannerDataUrl) return flashTemplateConfig.customBannerDataUrl;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="190" viewBox="0 0 800 190">
         <defs>
           <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1958,6 +2041,7 @@
     }
 
     function getAdeLogoSvgDataUri() {
+      if (flashTemplateConfig.customUnitLogoDataUrl) return flashTemplateConfig.customUnitLogoDataUrl;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="106" viewBox="0 0 90 106">
         <defs>
           <linearGradient id="adeBlue" x1="0" y1="0" x2="0" y2="1">
@@ -1990,6 +2074,7 @@
       document.getElementById('btnBackHome').classList.remove('hidden');
       document.getElementById('btnBackHome').classList.add('flex');
 
+      syncFlashTemplateInputsFromState();
       const today = getTodayStr();
       const dateInput = document.getElementById('flashGenDate');
       if (!dateInput.value) dateInput.value = today;
@@ -2070,16 +2155,17 @@
       let photosHtml = '';
       if (flashGenPhotosDataUrls.length > 0) {
         const rows = [];
-        for (let i = 0; i < flashGenPhotosDataUrls.length; i += 2) {
+        const step = flashTemplateConfig.photoLayout === 'single' ? 1 : 2;
+        for (let i = 0; i < flashGenPhotosDataUrls.length; i += step) {
           const p1 = flashGenPhotosDataUrls[i];
-          const p2 = flashGenPhotosDataUrls[i + 1];
+          const p2 = step === 2 ? flashGenPhotosDataUrls[i + 1] : null;
           rows.push(`
             <tr>
               <td style="width:${p2 ? '50%' : '100%'};padding:5px;text-align:center;vertical-align:middle;">
-                <img src="${p1}" style="width:100%;max-height:215px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" />
+                <img src="${p1}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" />
               </td>
               ${p2 ? `<td style="width:50%;padding:5px;text-align:center;vertical-align:middle;">
-                <img src="${p2}" style="width:100%;max-height:215px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" />
+                <img src="${p2}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" />
               </td>` : ''}
             </tr>
           `);
@@ -2088,7 +2174,7 @@
       } else if (!forWordExport) {
         photosHtml = `
           <div style="border:2px dashed #93c5fd;background:#f0f9ff;border-radius:12px;padding:28px;text-align:center;color:#0369a1;margin:14px 0;font-size:13px;font-weight:700;">
-            📸 ستظهر هنا الصور الميدانية (1 إلى 4 صور) منظمة في شبكة احترافية فور اختيارها
+            📸 ستظهر هنا الصور الميدانية (1 إلى 4 صور) فور اختيارها
           </div>
         `;
       }
@@ -2096,52 +2182,46 @@
       return `
         <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;color:#0f172a;background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;min-height:1050px;">
           <div>
-            <!-- Top Blue Header Banner with Flash Inf'EAU Drop -->
             <div style="width:100%;text-align:center;line-height:0;">
               <img src="${headerSvgUri}" style="width:100%;height:auto;max-height:175px;display:block;" />
             </div>
 
             <div style="padding:10px 32px 14px;">
-              <!-- Blue Title Bar -->
-              <div style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 18px;border-radius:6px;font-size:18px;font-weight:800;margin-bottom:14px;line-height:1.5;">
+              <div style="background:${flashTemplateConfig.titleBg};color:${flashTemplateConfig.titleColor};text-align:center;padding:10px 18px;border-radius:6px;font-size:${flashTemplateConfig.titleSize}px;font-weight:800;margin-bottom:14px;line-height:1.5;">
                 ${escapeHtml(title)}
               </div>
 
-              <!-- Lead Paragraph -->
-              <p style="font-size:14.5px;line-height:1.9;text-align:justify;font-weight:600;color:#1e293b;margin:0 0 10px;">
+              <p style="font-size:${flashTemplateConfig.bodySize}px;line-height:1.9;text-align:justify;font-weight:600;color:#1e293b;margin:0 0 10px;">
                 ${escapeHtml(leadText).replace(/\n/g, '<br/>')}
               </p>
 
-              <!-- Photos Grid -->
               ${photosHtml}
 
-              <!-- Closing Paragraph -->
               ${closingText ? `
-                <p style="font-size:14.5px;line-height:1.9;text-align:justify;font-weight:600;color:#1e293b;margin:10px 0 0;">
+                <p style="font-size:${flashTemplateConfig.bodySize}px;line-height:1.9;text-align:justify;font-weight:600;color:#1e293b;margin:10px 0 0;">
                   ${escapeHtml(closingText).replace(/\n/g, '<br/>')}
                 </p>
               ` : ''}
             </div>
           </div>
 
-          <!-- Official Footer: Date & Number on Left, ADE Unit Logo on Right -->
-          <div style="padding:12px 32px 22px;border-top:2px solid #0284c7;margin-top:16px;">
+          <div style="padding:12px 32px 22px;border-top:2px solid ${flashTemplateConfig.titleBg};margin-top:16px;">
             <table style="width:100%;border-collapse:collapse;direction:rtl;">
               <tr>
                 <td style="text-align:right;vertical-align:middle;">
                   <table style="border-collapse:collapse;">
                     <tr>
                       <td style="padding-left:10px;vertical-align:middle;">
-                        <img src="${adeLogoUri}" style="width:52px;height:62px;" />
+                        <img src="${adeLogoUri}" style="width:52px;height:62px;object-fit:contain;" />
                       </td>
-                      <td style="vertical-align:middle;font-size:14px;font-weight:800;color:#0369a1;line-height:1.5;">
-                        الجزائرية للمياه<br/>
-                        وحدة برج بوعريريج
+                      <td style="vertical-align:middle;font-size:14px;font-weight:800;color:${flashTemplateConfig.titleBg};line-height:1.5;">
+                        ${escapeHtml(flashTemplateConfig.unitNameLine1)}<br/>
+                        ${escapeHtml(flashTemplateConfig.unitNameLine2)}
                       </td>
                     </tr>
                   </table>
                 </td>
-                <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:#0369a1;line-height:1.7;">
+                <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:${flashTemplateConfig.titleBg};line-height:1.7;">
                   ${escapeHtml(arabicDate)}<br/>
                   الرقـــــم : ${numFormatted} / ${yr}
                 </td>
@@ -2658,9 +2738,7 @@
 
         const badgeExtra = sheet.id === 'bilan_trimest'
           ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">مربوط آلياً بـ CATO</span>`
-          : sheet.id === 'flache_infeau'
-            ? `<span class="text-[10px] font-extrabold bg-sky-100 text-[#0b6ea1] px-2 py-0.5 rounded-full">⚡ يدعم التصميم الآلي Word</span>`
-            : '';
+          : '';
 
         return `
           <div onclick="openSheet('${sheet.id}')" class="group bg-white rounded-2xl border border-slate-200 hover:border-[#108bca] p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between">
@@ -2784,7 +2862,6 @@
     // ==================== 7. DYNAMIC FORMS & FIELD DEFINITIONS ====================
     function getSheetFieldDefinitions(sheetId) {
       const today = getDefaultFormDate();
-      const nextFlashNum = String(getNextAnnualFlashNumber(today.slice(0, 4))).padStart(2, '0');
       const baseConfigs = {
         radio_tv: [
           { key: 'chaine', label: 'Chaine de radio / TV (القناة)', type: 'text', placeholder: 'RADIO BBA / TV / ENNAHAR TV...', required: true },
@@ -2815,10 +2892,10 @@
         ],
         flache_infeau: [
           { key: 'unite', label: 'Unité (الوحدة)', type: 'text', defaultVal: 'ADE BORDJ BOU ARRERIDJ', required: true },
-          { key: 'intitule', label: 'Intitulé du F (عنوان الفلاش)', type: 'text', defaultVal: `Flash InF'Eau N° ${nextFlashNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'intitule', label: 'Intitulé du F (عنوان الفلاش)', type: 'text', placeholder: 'Flash Info N° ...', required: true },
           { key: 'theme', label: 'Thème du F (موضوع الفلاش)', type: 'text', placeholder: 'الموضوع المعالج...', required: true },
           { key: 'date', label: 'Date de parution (تاريخ الصدور)', type: 'date', defaultVal: today, required: true },
-          { key: 'numero', label: 'Numéro de F (رقم الفلاش)', type: 'text', defaultVal: `N° ${nextFlashNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'numero', label: 'Numéro de F (رقم الفلاش)', type: 'text', placeholder: 'N° 01/2026', required: true },
           { key: 'observation', label: 'Observation (ملاحظات)', type: 'text', placeholder: 'ملاحظات...', span2: true }
         ],
         comm_presse: [
@@ -4159,24 +4236,43 @@
 
     // ==================== 10. ADMIN CONTROL ROOM & SIMULATOR ====================
     window.openControlRoom = function () {
-      const isAdmin = currentUserProfile?.role === 'admin' || isMasterAdmin(firebaseUser);
-      if (!isAdmin) {
-        showToast('غرفة التحكم مخصصة لمدير المنصة فقط.', 'warning');
-        return;
-      }
-      populateAdminSelectors();
-      document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-      renderUsersApprovalTable();
-      switchControlTab('users');
       document.getElementById('controlRoomModal').classList.remove('hidden');
+      document.getElementById('adminLoginGate').classList.toggle('hidden', isAdminUnlocked);
+      document.getElementById('adminUnlockedBody').classList.toggle('hidden', !isAdminUnlocked);
+      if (isAdminUnlocked) {
+        populateAdminSelectors();
+        document.getElementById('secNewUser').value = adminConfig.user;
+        document.getElementById('secNewPass').value = adminConfig.pass;
+        document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+        document.getElementById('cloudEnabledToggle').checked = Boolean(adminConfig.cloudEnabled);
+        updateCloudStatusUI();
+      }
     };
 
     window.closeControlRoom = function () {
       document.getElementById('controlRoomModal').classList.add('hidden');
     };
 
+    window.handleAdminLogin = function (e) {
+      e.preventDefault();
+      const u = document.getElementById('adminLoginUser').value.trim();
+      const p = document.getElementById('adminLoginPass').value;
+      if (u === adminConfig.user && p === adminConfig.pass) {
+        isAdminUnlocked = true;
+        openControlRoom();
+        showToast('تم فتح غرفة التحكم بنجاح.', 'success');
+      } else {
+        showToast('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error');
+      }
+    };
+
+    window.lockAdminSession = function () {
+      isAdminUnlocked = false;
+      openControlRoom();
+    };
+
     window.switchControlTab = function (tab) {
-      ['users', 'schema', 'simulator', 'cloud'].forEach((t) => {
+      ['schema', 'simulator', 'security', 'cloud'].forEach((t) => {
         document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
         btn.className = t === tab
@@ -4207,6 +4303,16 @@
             <button type="button" onclick="removeCustomField('${sheetId}', ${idx})" class="text-rose-600 font-bold">حذف</button>
           </div>
         `).join('');
+    };
+
+    window.updateAdminCredentials = function () {
+      const u = document.getElementById('secNewUser').value.trim();
+      const p = document.getElementById('secNewPass').value;
+      if (!u || !p) return;
+      adminConfig.user = u;
+      adminConfig.pass = p;
+      persistLocalCache();
+      showToast('تم تحديث اسم المستخدم وكلمة المرور بنجاح.', 'success');
     };
 
     window.addCustomFieldToSheet = function () {
@@ -5070,10 +5176,8 @@
 
     // ==================== 16. BOOT APPLICATION ====================
     window.addEventListener('DOMContentLoaded', () => {
-      if (isInAppMobileBrowser()) {
-        document.getElementById('gateInAppBrowserWarn')?.classList.remove('hidden');
-      }
       loadLocalCache();
+      loadFlashTemplateConfig();
       refreshAllViews();
       bindProEvents();
       initDynamicFirebase(false);
