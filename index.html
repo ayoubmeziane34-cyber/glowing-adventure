@@ -262,7 +262,7 @@
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
       html, body { background: #fff !important; color: #000 !important; }
-      .sidebar, .topbar, .no-print { display: none !important; }
+      .sidebar, .topbar, .no-print, #internalAuthGate { display: none !important; }
       .app-main { margin: 0 !important; }
       .content { padding: 0 !important; max-width: none !important; }
       .card, .panel { border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
@@ -275,8 +275,91 @@
 </head>
 <body class="min-h-screen">
 
+  <!-- ==================== INTERNAL PLATFORM ACCESS GATE ==================== -->
+  <div id="internalAuthGate" class="fixed inset-0 z-[100] bg-gradient-to-br from-[#075f8c] via-[#0b6ea1] to-[#083344] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl border border-sky-200 max-w-md w-full p-6 sm:p-8 space-y-5 my-auto">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-2xl bg-[#e6f4fb] text-[#108bca] mx-auto flex items-center justify-center shadow-sm border border-sky-200">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.5 5.4-7 9-7 12.2A7 7 0 0019 15.2C19 12 16.5 8.4 12 3z" />
+          </svg>
+        </div>
+        <span class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
+          🔒 منصة داخلية خاصة — وصول مقيد ومراقب
+        </span>
+        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">الجزائرية للمياه — وحدة برج بوعريريج</h1>
+        <p class="text-xs text-slate-500 font-semibold">بوابة خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
+      </div>
+
+      <!-- Pending Approval Screen -->
+      <div id="gatePendingApprovalBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-center space-y-3">
+        <div class="text-3xl">⏳</div>
+        <h2 class="text-base font-extrabold text-amber-950">حسابك قيد المراجعة وبانتظار موافقة المسؤول</h2>
+        <p id="gatePendingUserInfo" class="text-xs text-amber-900 font-semibold leading-relaxed"></p>
+        <p class="text-[11px] text-slate-600">بمجرد موافقة مدير المنصة على طلبك من غرفة التحكم، سيتم فتح محتوى الجداول لك تلقائياً.</p>
+        <div class="pt-2 flex items-center justify-center gap-2">
+          <button type="button" onclick="recheckCurrentUserApproval()" class="btn btn-primary btn-sm">تحديث حالة الموافقة</button>
+          <button type="button" onclick="gateLogoutUser()" class="btn btn-outline btn-sm">تسجيل الخروج</button>
+        </div>
+      </div>
+
+      <!-- Login / Register Tabs -->
+      <div id="gateAuthFormsWrapper" class="space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="gateTabLoginBtn" onclick="switchGateTab('login')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-[#0b6ea1] shadow-xs transition">
+            تسجيل الدخول
+          </button>
+          <button type="button" id="gateTabRegisterBtn" onclick="switchGateTab('register')" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">
+            طلب إنشاء حساب جديد
+          </button>
+        </div>
+
+        <form id="gateLoginForm" onsubmit="handleInternalEmailLogin(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني المهني:</label>
+            <input type="email" id="gateLoginEmail" required placeholder="exemple@ade.dz أو gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
+            <input type="password" id="gateLoginPassword" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
+          </div>
+          <button type="submit" class="w-full btn btn-primary py-3 text-sm">دخول إلى المنصة الداخلية</button>
+        </form>
+
+        <form id="gateRegisterForm" onsubmit="handleInternalAccountRequest(event)" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل والمصلحة:</label>
+            <input type="text" id="gateRegName" required placeholder="مثال: أحمد بن علي — خلية الاتصال" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني:</label>
+            <input type="email" id="gateRegEmail" required placeholder="name@gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور (6 أحرف على الأقل):</label>
+            <input type="password" id="gateRegPassword" minlength="6" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#108bca]" />
+          </div>
+          <button type="submit" class="w-full btn btn-success py-3 text-sm">إرسال طلب إنشاء الحساب للموافقة</button>
+        </form>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-bold text-slate-400">أو عبر حساب Google</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button type="button" onclick="handleGoogleAuthAction()" class="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm py-2.5 rounded-xl shadow-xs transition">
+          <span class="text-base font-black text-[#108bca]">G</span>
+          <span>المتابعة بحساب Google (للمدير والمستخدمين المعتمدين)</span>
+        </button>
+
+        <p id="gateStatusFeedback" class="text-center text-xs font-bold text-rose-600 min-h-[18px]"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== APP SHELL ==================== -->
-  <div id="protectedAppShell" class="app-shell">
+  <div id="protectedAppShell" class="app-shell hidden">
     <!-- ==================== SIDEBAR ==================== -->
     <aside id="sidebar" class="sidebar no-print">
       <div class="sidebar-brand">
@@ -334,7 +417,8 @@
           </button>
 
           <button type="button" id="btnControlRoomHeader" onclick="openControlRoom()" class="relative flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
-            <span>غرفة التحكم والمحاكي</span>
+            <span>غرفة التحكم والمستخدمين</span>
+            <span id="pendingUsersBadgeCount" class="hidden bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
           </button>
 
           <button type="button" onclick="openExcelLabView()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
@@ -343,6 +427,10 @@
 
           <button type="button" onclick="openPresentationView()" class="flex items-center gap-1.5 bg-gradient-to-l from-indigo-600 to-sky-600 hover:opacity-95 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-sm transition">
             <span>العرض التقديمي</span>
+          </button>
+
+          <button type="button" onclick="gateLogoutUser()" class="flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs px-3 py-2 rounded-xl transition">
+            <span>خروج</span>
           </button>
 
           <button id="btnBackHome" onclick="navigateHome()" class="hidden items-center gap-2 btn btn-outline btn-sm">
@@ -1026,10 +1114,25 @@
       <!-- Admin Unlocked Workspace -->
       <div id="adminUnlockedBody" class="hidden overflow-auto flex-1 space-y-4 pr-1">
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white">1. تعديل النماذج المعتمدة والجداول</button>
+          <button type="button" id="tabBtnUsers" onclick="switchControlTab('users')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white">0. طلبات الحسابات والمستخدمون</button>
+          <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">1. تعديل النماذج المعتمدة والجداول</button>
           <button type="button" id="tabBtnSimulator" onclick="switchControlTab('simulator')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">2. المحاكي المباشر للتنفيذ</button>
           <button type="button" id="tabBtnSecurity" onclick="switchControlTab('security')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">3. كلمة السر والحماية</button>
           <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">4. الربط السحابي (Firebase + Google)</button>
+        </div>
+
+        <!-- Tab 0: Users Approval -->
+        <div id="controlTabUsers" class="hidden space-y-4">
+          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h5 class="text-sm font-extrabold text-[#0b6ea1]">الموافقة على الحسابات الجديدة وإدارة المستخدمين</h5>
+                <p class="text-xs text-slate-600 mt-0.5">أي موظف يطلب إنشاء حساب جديد يظهر هنا بحالة <b>«بانتظار الموافقة»</b>، ولا يرى محتوى المنصة حتى تضغط على <b>«موافقة وتفعيل»</b>.</p>
+              </div>
+              <span class="badge badge-blue">المدير العام: ayoubmeziane34@gmail.com</span>
+            </div>
+            <div id="usersApprovalTableContainer" class="overflow-x-auto bg-white rounded-xl border border-slate-200"></div>
+          </div>
         </div>
 
         <!-- Tab 1: Schema & Approved Models -->
@@ -1204,10 +1307,24 @@
 
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      updateProfile,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== 1. CONFIG & OFFICIAL SHEETS ====================
+    const MASTER_ADMIN_EMAIL = 'ayoubmeziane34@gmail.com';
+    const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
+
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyC7fdtRQkqSIOXQH4J1sdVY10aa90MyUs",
       authDomain: "adebilans.firebaseapp.com",
@@ -1347,6 +1464,8 @@
     let firebaseAuthInstance = null;
     let firebaseDbInstance = null;
     let firebaseUser = null;
+    let currentUserProfile = null;
+    let allPlatformUsers = [];
     let unsubscribeCloudRecords = null;
     let unsubscribeUsersList = null;
     let unsubscribeMyProfile = null;
@@ -1739,11 +1858,11 @@
       if (!firebaseDbInstance || !firebaseUser) return;
       if (unsubscribeCloudRecords) unsubscribeCloudRecords();
 
-      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records');
+      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records');
       unsubscribeCloudRecords = onSnapshot(
         colRef,
         (snapshot) => {
-          setCloudDiagnostic(`متصل بقاعدة البيانات Firestore (${firebaseUser.email || ''}) — السجلات: ${snapshot.size}`, 'success');
+          setCloudDiagnostic(`متصل بقاعدة بيانات الوحدة (${firebaseUser.email || ''}) — السجلات: ${snapshot.size}`, 'success');
           if (snapshot.empty) {
             if (records.length === 0 && !window._seeded2026) {
               window._seeded2026 = true;
@@ -1777,7 +1896,10 @@
     async function syncSingleRecordToCloud(rec) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', rec.id), rec);
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', rec.id), {
+          ...rec,
+          updatedBy: firebaseUser.email || firebaseUser.uid
+        });
       } catch (e) {
         showToast(`فشل الحفظ السحابي: ${e?.message || e}`, 'error');
       }
@@ -1786,14 +1908,14 @@
     async function deleteSingleRecordFromCloud(id) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', id));
+        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
       } catch (_) {}
     }
 
     async function syncMonthObsToCloud(ym, val) {
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
-        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', firebaseUser.uid, 'records', `obs_${ym}`), {
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', `obs_${ym}`), {
           recordType: 'month_obs',
           ym,
           obs: val
@@ -1821,20 +1943,18 @@
           const redir = await getRedirectResult(firebaseAuthInstance);
           if (redir?.user) firebaseUser = redir.user;
         } catch (redirErr) {
-          setCloudDiagnostic(`خطأ أثناء العودة من Google: ${redirErr?.message || redirErr}`, 'error');
+          const fbEl = document.getElementById('gateStatusFeedback');
+          if (fbEl) fbEl.textContent = `خطأ أثناء العودة من Google: ${redirErr?.message || redirErr}`;
         }
 
-        onAuthStateChanged(firebaseAuthInstance, (user) => {
+        onAuthStateChanged(firebaseAuthInstance, async (user) => {
           firebaseUser = user || null;
           updateCloudStatusUI();
           if (user) {
-            attachCloudRealtimeListener();
+            await evaluateUserAccessAndSync(user);
           } else {
             if (unsubscribeCloudRecords) unsubscribeCloudRecords();
-            if (records.length === 0 && !window._seeded2026) {
-              window._seeded2026 = true;
-              seedSampleData2026(false);
-            }
+            showGateState('login');
           }
         });
 
@@ -4236,11 +4356,15 @@
 
     // ==================== 10. ADMIN CONTROL ROOM & SIMULATOR ====================
     window.openControlRoom = function () {
+      const isMaster = isMasterAdmin(firebaseUser) || currentUserProfile?.role === 'admin';
+      if (isMaster) isAdminUnlocked = true;
       document.getElementById('controlRoomModal').classList.remove('hidden');
       document.getElementById('adminLoginGate').classList.toggle('hidden', isAdminUnlocked);
       document.getElementById('adminUnlockedBody').classList.toggle('hidden', !isAdminUnlocked);
       if (isAdminUnlocked) {
         populateAdminSelectors();
+        renderUsersApprovalTable();
+        switchControlTab('users');
         document.getElementById('secNewUser').value = adminConfig.user;
         document.getElementById('secNewPass').value = adminConfig.pass;
         document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
@@ -4272,12 +4396,15 @@
     };
 
     window.switchControlTab = function (tab) {
-      ['schema', 'simulator', 'security', 'cloud'].forEach((t) => {
-        document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.toggle('hidden', t !== tab);
+      ['users', 'schema', 'simulator', 'security', 'cloud'].forEach((t) => {
+        const panel = document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
         const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        btn.className = t === tab
-          ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white'
-          : 'px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700';
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-[#108bca] text-white'
+            : 'px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700';
+        }
       });
       if (tab === 'simulator') renderSimulatorForm();
       if (tab === 'cloud') updateCloudStatusUI();
