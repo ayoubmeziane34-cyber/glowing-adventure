@@ -1326,13 +1326,13 @@
     const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
 
     const DEFAULT_FIREBASE_CONFIG = {
-     apiKey: "AIzaSyC7fdtRQkgSIOXQ0H4J1sdVY1Oaa9OMyUs",
-  authDomain: "adebilans.firebaseapp.com",
-  projectId: "adebilans",
-  storageBucket: "adebilans.firebasestorage.app",
-  messagingSenderId: "321387741464",
-  appId: "1:321387741464:web:fa828e5ee2ccafa8af5e6d",
-  measurementId: "G-8EW36ZXNN1"
+      apiKey: "AIzaSyC7fdtRQkgSIOXQ0H4J1sdVY1Oaa9OMyUs",
+      authDomain: "adebilans.firebaseapp.com",
+      projectId: "adebilans",
+      storageBucket: "adebilans.firebasestorage.app",
+      messagingSenderId: "321387741464",
+      appId: "1:321387741464:web:fa828e5ee2ccafa8af5e6d",
+      measurementId: "G-8EW36ZXNN1"
     };
 
     const SHEETS_META = [
@@ -1756,7 +1756,7 @@
           const parsedAdmin = JSON.parse(rawAdmin);
           adminConfig = { ...adminConfig, ...parsedAdmin };
         }
-        if (!adminConfig.firebaseConfigRaw || adminConfig.firebaseConfigRaw.includes('10aa9OMyUs') || !adminConfig.firebaseConfigRaw.trim()) {
+        if (!adminConfig.firebaseConfigRaw || !adminConfig.firebaseConfigRaw.includes('AIzaSyC7fdtRQkgSIOXQ0H4J1sdVY1Oaa9OMyUs')) {
           adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
           adminConfig.cloudEnabled = true;
           persistLocalCache();
