@@ -155,6 +155,23 @@
 
         <!-- صندوق عرض أخطاء الدخول إن وجدت -->
         <div id="authErrorBox" class="hidden mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-700 text-center" dir="ltr"></div>
+
+        <!-- خيار ضبط كود Firebase مباشرة في حال الحاجة -->
+        <div class="mt-4 pt-3 border-t border-slate-100 text-center">
+          <button type="button" onclick="document.getElementById('quickConfigBox').classList.toggle('hidden')"
+            class="text-xs font-bold text-slate-500 hover:text-sky-700 underline">
+            ⚙️ ضبط / لصق كود firebaseConfig لمشروع adebilans مباشرة
+          </button>
+          <div id="quickConfigBox" class="hidden mt-3 text-right bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+            <label class="block text-[11px] font-bold text-slate-700">ألصق كود firebaseConfig المنسوخ من إعدادات مشروعك في Firebase:</label>
+            <textarea id="quickFirebaseInput" rows="4" dir="ltr" placeholder='const firebaseConfig = { apiKey: "...", ... };'
+              class="w-full rounded-xl border border-slate-300 p-2 text-xs font-mono focus:border-sky-600 focus:outline-none"></textarea>
+            <button type="button" onclick="saveQuickFirebaseConfig()"
+              class="w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black py-2 text-xs">
+              💾 حفظ وتفعيل الكود فوراً
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -503,8 +520,8 @@
         <!-- حالة المشروع السحابي -->
         <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4 flex flex-wrap items-center justify-between gap-3">
           <div class="text-xs">
-            <div class="font-black text-sky-950">معرّف مشروع Firebase المدمج: <span class="text-sky-700">adebilans</span></div>
-            <div class="text-slate-600 mt-0.5">مسار البيانات المشتركة للوحدة: <code dir="ltr">artifacts/ade-bba-platform/shared/unit_data</code></div>
+            <div class="font-black text-sky-950">معرّف مشروع Firebase المتصل: <span id="connectedProjectIdSpan" class="text-sky-700">adebilans</span></div>
+            <div class="text-slate-600 mt-0.5">مسار البيانات المشتركة للوحدة: <code dir="ltr">artifacts/ade-bba-platform/public/data/shared_state/unit_data</code></div>
           </div>
           <button onclick="forcePushAllToCloud()" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black px-4 py-2 text-xs shadow">
             ☁️ مزامنة ورفع كل البيانات الآن
@@ -540,13 +557,6 @@
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // مسح أي إعدادات قديمة عالقة في المتصفح لضمان استخدام مفتاح مشروع adebilans الصحيح دائماً
-    try {
-      localStorage.removeItem("ade_bba_admin_config_v1");
-      localStorage.removeItem("firebaseConfigRaw");
-    } catch (e) {}
-
-    // إعدادات مشروع Firebase الصحيح (adebilans)
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyC7fdtRQkqSIOXQH4J1sdVY10aa90MyUs",
       authDomain: "adebilans.firebaseapp.com",
@@ -557,13 +567,61 @@
       measurementId: "G-8EW36ZXNN1"
     };
 
+    function getActiveFirebaseConfig() {
+      try {
+        const saved = localStorage.getItem("ade_custom_firebase_cfg_v2");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch (e) {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    window.saveQuickFirebaseConfig = () => {
+      const raw = document.getElementById("quickFirebaseInput").value.trim();
+      try {
+        const apiKeyMatch = raw.match(/apiKey\s*:\s*["']([^"']+)["']/);
+        const authDomainMatch = raw.match(/authDomain\s*:\s*["']([^"']+)["']/);
+        const projectIdMatch = raw.match(/projectId\s*:\s*["']([^"']+)["']/);
+        const storageBucketMatch = raw.match(/storageBucket\s*:\s*["']([^"']+)["']/);
+        const messagingSenderIdMatch = raw.match(/messagingSenderId\s*:\s*["']([^"']+)["']/);
+        const appIdMatch = raw.match(/appId\s*:\s*["']([^"']+)["']/);
+
+        if (!apiKeyMatch || !projectIdMatch) {
+          alert("لم يتم العثور على apiKey أو projectId في النص الملصق. انسخ مربع firebaseConfig كاملاً من إعدادات Firebase.");
+          return;
+        }
+
+        const cfg = {
+          apiKey: apiKeyMatch[1],
+          authDomain: authDomainMatch ? authDomainMatch[1] : `${projectIdMatch[1]}.firebaseapp.com`,
+          projectId: projectIdMatch[1],
+          storageBucket: storageBucketMatch ? storageBucketMatch[1] : `${projectIdMatch[1]}.firebasestorage.app`,
+          messagingSenderId: messagingSenderIdMatch ? messagingSenderIdMatch[1] : "",
+          appId: appIdMatch ? appIdMatch[1] : ""
+        };
+
+        localStorage.setItem("ade_custom_firebase_cfg_v2", JSON.stringify(cfg));
+        alert("تم حفظ إعدادات Firebase بنجاح! سيتم تحديث الصفحة الآن.");
+        location.reload();
+      } catch (err) {
+        alert("خطأ في قراءة الكود: " + err.message);
+      }
+    };
+
+    const activeConfig = getActiveFirebaseConfig();
     const SUPER_ADMIN_EMAIL = "ayoubmeziane34@gmail.com";
     const APP_ID = "ade-bba-platform";
 
-    const app = initializeApp(DEFAULT_FIREBASE_CONFIG);
+    const app = initializeApp(activeConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
     const googleProvider = new GoogleAuthProvider();
+
+    if (document.getElementById("connectedProjectIdSpan")) {
+      document.getElementById("connectedProjectIdSpan").textContent = activeConfig.projectId;
+    }
 
     // تعريف النماذج التسعة المعتمدة في وحدة برج بوعريريج
     const MODELS = [
@@ -670,7 +728,6 @@
       }
     ];
 
-    // الحالة العامة للتطبيق
     let currentUser = null;
     let currentUserProfile = null;
     let activeModelId = MODELS[0].id;
@@ -681,13 +738,11 @@
     let unsubData = null;
     let unsubUsers = null;
 
-    // كشف المتصفحات المدمجة (فيسبوك / ماسنجر / تيليغرام)
     const ua = navigator.userAgent || navigator.vendor || "";
     if (/FBAN|FBAV|Instagram|Telegram|WhatsApp/i.test(ua)) {
       document.getElementById("inAppBrowserAlert").classList.remove("hidden");
     }
 
-    // إظهار تنبيه عائم
     window.showToast = (msg, type = "info") => {
       const box = document.getElementById("toastBox");
       box.className = "fixed top-5 left-5 z-50 max-w-md rounded-2xl px-5 py-3.5 text-sm font-bold text-white shadow-2xl transition-all";
@@ -699,7 +754,6 @@
       setTimeout(() => box.classList.add("hidden"), 4200);
     };
 
-    // التبديل بين تبويبي تسجيل الدخول وطلب حساب
     window.switchAuthTab = (tab) => {
       const loginForm = document.getElementById("loginForm");
       const registerForm = document.getElementById("registerForm");
@@ -724,9 +778,11 @@
       const box = document.getElementById("authErrorBox");
       box.textContent = err.message || String(err);
       box.classList.remove("hidden");
+      if (String(err.message || err).includes("api-key-not-valid")) {
+        document.getElementById("quickConfigBox").classList.remove("hidden");
+      }
     }
 
-    // تسجيل الدخول بالبريد وكلمة المرور
     window.handleEmailLogin = async (e) => {
       e.preventDefault();
       document.getElementById("authErrorBox").classList.add("hidden");
@@ -739,7 +795,6 @@
       }
     };
 
-    // طلب إنشاء حساب جديد
     window.handleEmailRegister = async (e) => {
       e.preventDefault();
       document.getElementById("authErrorBox").classList.add("hidden");
@@ -763,7 +818,6 @@
       }
     };
 
-    // تسجيل الدخول بحساب Google (يدعم الهاتف والحاسوب)
     window.handleGoogleSignIn = async () => {
       document.getElementById("authErrorBox").classList.add("hidden");
       const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -782,7 +836,6 @@
       }
     };
 
-    // معالجة نتيجة التوجيه على الهاتف
     getRedirectResult(auth).catch((err) => {
       if (err) showAuthError(err);
     });
@@ -793,7 +846,6 @@
       await signOut(auth);
     };
 
-    // مراقبة حالة المصادقة والتحقق من الموافقة الإدارية
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       const gate = document.getElementById("authGateScreen");
@@ -842,7 +894,6 @@
         return;
       }
 
-      // المستخدم معتمد: فتح المنصة وبدء المزامنة الحية
       gate.classList.add("hidden");
       shell.classList.remove("hidden");
       document.getElementById("loggedUserBadge").textContent = `👤 ${currentUserProfile.name} (${user.email})`;
@@ -867,7 +918,6 @@
       }
     };
 
-    // المزامنة السحابية الحية لبيانات الوحدة المشتركة
     function startCloudDataSync() {
       const sharedDocRef = doc(db, "artifacts", APP_ID, "public", "data", "shared_state", "unit_data");
       if (unsubData) unsubData();
@@ -911,7 +961,6 @@
       }
     };
 
-    // مراقبة قائمة المستخدمين وطلبات الانضمام (للمدير فقط)
     function listenToUsersList() {
       const usersCol = collection(db, "artifacts", APP_ID, "public", "data", "users");
       if (unsubUsers) unsubUsers();
@@ -967,7 +1016,6 @@
       }
     };
 
-    // التنقل بين الأقسام الأربعة
     window.switchMainView = (viewName) => {
       ["daily", "excel", "bilan", "flash"].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle("hidden", v !== viewName);
@@ -983,7 +1031,6 @@
       if (viewName === "flash") renderFlashArchive();
     };
 
-    // تهيئة أزرار النماذج التسعة
     function initModelsUI() {
       const tabsContainer = document.getElementById("modelTabsContainer");
       const excelSelect = document.getElementById("excelModelSelect");
@@ -1117,9 +1164,6 @@
       `).join("");
     };
 
-    // =====================================================================
-    // صفحة Excel الحرة (لصق متعدد الأسطر والأعمدة من Excel)
-    // =====================================================================
     window.initExcelSheet = () => {
       const modelId = document.getElementById("excelModelSelect").value || MODELS[0].id;
       const model = MODELS.find(m => m.id === modelId);
@@ -1221,9 +1265,6 @@
       showToast(`تم حفظ ${added} سجل جديد في السحابة بنجاح!`, "success");
     };
 
-    // =====================================================================
-    // الحصيلة الدورية المجمعة وتصدير Word
-    // =====================================================================
     window.renderBilanReport = () => {
       const year = document.getElementById("bilanYearSelect").value;
       const period = document.getElementById("bilanPeriodSelect").value;
@@ -1302,9 +1343,6 @@
       URL.revokeObjectURL(url);
     };
 
-    // =====================================================================
-    // مولّد نشرية Flash Inf'EAU الآلي بالترقيم السنوي وتصدير Word
-    // =====================================================================
     window.openFlashGeneratorModal = () => {
       uploadedFlashImages = [];
       document.getElementById("flashImagesPreviewGrid").innerHTML = "";
@@ -1320,7 +1358,6 @@
       document.getElementById("flashGeneratorModal").classList.add("hidden");
     };
 
-    // حساب الرقم السنوي التلقائي (يعود إلى 01 مع بداية كل عام جديد)
     window.updateAutoFlashNumber = () => {
       const dateStr = document.getElementById("flashDateInput").value || new Date().toISOString().split("T")[0];
       const year = dateStr.slice(0, 4);
@@ -1329,7 +1366,6 @@
       document.getElementById("flashAutoNumberInput").value = `${nextNum}/${year}`;
     };
 
-    // ضغط وتحويل الصور المرفوعة إلى DataURL بحجم خفيف للحفظ والتصدير في Word
     window.handleFlashImagesUpload = async (e) => {
       const files = Array.from(e.target.files || []).slice(0, 4);
       uploadedFlashImages = [];
@@ -1403,7 +1439,6 @@
 
       allFlashItems.unshift(flashObj);
 
-      // الترحيل التلقائي إلى جدول متابعة Flache InF'Eau (النموذج 9)
       allRecords.unshift({
         id: "rec_flash_" + Date.now(),
         modelId: "m9_flash_table",
@@ -1447,7 +1482,6 @@
         <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
         <head><meta charset='utf-8'><title>Flash Inf'EAU ${item.numeroFull}</title></head>
         <body style="font-family:'Arial', sans-serif; direction:rtl; margin:0; padding:0; color:#0f172a;">
-          <!-- ترويسة Flash Inf'EAU الزرقاء المطابقة للنموذج الرسمي -->
           <div style="background:#0284c7; color:#ffffff; padding:18px 24px; text-align:center; border-bottom:5px solid #0369a1;">
             <div style="font-size:34px; font-weight:900; letter-spacing:1px; font-family:'Arial Black', sans-serif;">
               Flash Inf'<span style="color:#bae6fd;">EAU</span>
@@ -1456,21 +1490,16 @@
           </div>
 
           <div style="padding:20px 28px;">
-            <!-- العنوان الرئيسي -->
             <h1 style="color:#0369a1; font-size:20px; font-weight:900; text-align:center; margin-bottom:14px; line-height:1.4;">
               ${item.title}
             </h1>
 
-            <!-- الفقرة الافتتاحية -->
             ${item.intro ? `<p style="font-size:15px; line-height:1.75; text-align:justify; margin-bottom:12px;">${item.intro.replace(/\n/g, "<br/>")}</p>` : ""}
 
-            <!-- شبكة الصور الميدانية -->
             ${imagesTableHtml}
 
-            <!-- الفقرة الختامية -->
             ${item.outro ? `<p style="font-size:15px; line-height:1.75; text-align:justify; margin-top:12px;">${item.outro.replace(/\n/g, "<br/>")}</p>` : ""}
 
-            <!-- تذييل الوثيقة الرسمي: التاريخ والرقم يميناً، واسم الوحدة يساراً -->
             <table style="width:100%; border-collapse:collapse; margin-top:26px; border-top:2px solid #0284c7; padding-top:12px;">
               <tr>
                 <td style="width:50%; text-align:right; vertical-align:middle; padding-top:10px;">
@@ -1546,7 +1575,6 @@
       document.getElementById("adminControlModal").classList.add("hidden");
     };
 
-    // تشغيل التهيئة الأولية
     initModelsUI();
   </script>
 </body>
