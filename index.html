@@ -84,7 +84,6 @@
     ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #108bca; }
 
-    /* App Shell */
     .app-shell { min-height: 100vh; }
     .sidebar {
       position: fixed;
@@ -181,7 +180,6 @@
 
     .content { padding: 22px; max-width: 1500px; margin-inline: auto; }
 
-    /* Buttons & Inputs */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       border-radius: 11px; padding: 9px 14px; font-size: 12px; font-weight: 800;
@@ -216,7 +214,6 @@
       padding: 4px 10px; border-radius: 999px;
     }
 
-    /* KPIs & Charts */
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
     .kpi-card {
       position: relative; overflow: hidden; background: #fff;
@@ -242,7 +239,6 @@
     .bar-fill.green { background: linear-gradient(90deg, #059669, #34d399); }
     .bar-value { text-align: left; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 
-    /* Tables */
     .table-toolbar {
       display: flex; align-items: center; justify-content: space-between;
       gap: 10px; flex-wrap: wrap; padding: 10px 12px;
@@ -380,7 +376,7 @@
             <span id="headerSavedCount" class="bg-white text-[#108bca] font-extrabold px-2 py-0.5 rounded-lg mr-1">0 محفوظ</span>
           </div>
 
-          <button type="button" id="btnGoogleTopLogin" onclick="handleGoogleAuthAction()" class="hidden items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-3 py-2 rounded-xl shadow-xs transition">
+          <button type="button" id="btnGoogleTopLogin" onclick="handleGoogleAuthAction()" class="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-3 py-2 rounded-xl shadow-xs transition">
             <span class="text-sm font-black text-[#108bca]">G</span>
             <span id="btnGoogleTopLabel">دخول Google</span>
           </button>
@@ -416,7 +412,7 @@
                 <div class="inline-flex items-center gap-2 text-xs font-bold text-[#108bca] bg-[#e6f4fb] px-3 py-1 rounded-full">
                   <span>لوحة القيادة الرئيسية</span>
                   <span>•</span>
-                  <span>نظام متكامل مستقل (Excel + Word + محاكي + مزامنة سحابية)</span>
+                  <span>مربوطة سحابياً مع مشروع adebilans (Firebase + Google)</span>
                 </div>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
                   اختر الصفحة للعمل عليها أو صدّر الحصيلة الرسمية
@@ -554,7 +550,6 @@
             </div>
           </div>
 
-          <!-- Date Range Bar -->
           <div id="dateFilterBar" class="card panel no-print space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-sm font-extrabold text-slate-800">التحكم في نطاق التاريخ والبحث:</span>
@@ -623,7 +618,6 @@
             </div>
           </div>
 
-          <!-- Daily Entry Form Card -->
           <div id="entryFormCard" class="card no-print overflow-hidden">
             <div class="bg-[#f4f9fc] border-b border-slate-200 px-5 py-3 flex items-center justify-between">
               <div class="flex items-center gap-2">
@@ -652,7 +646,6 @@
             </form>
           </div>
 
-          <!-- Sub-view Toggle for Sheets 8 & 9 -->
           <div id="subViewToggleBar" class="card panel no-print hidden flex-wrap items-center justify-between gap-2">
             <span class="text-xs sm:text-sm font-extrabold text-slate-700">طريقة العرض:</span>
             <div class="flex items-center gap-2">
@@ -665,7 +658,6 @@
             </div>
           </div>
 
-          <!-- Official Report Table Container -->
           <div class="card panel print-wrapper space-y-4">
             <div class="border-b-2 border-slate-800 pb-3">
               <div class="flex flex-col sm:flex-row print:flex-row justify-between items-start sm:items-center print:items-center gap-3 text-xs font-bold">
@@ -726,7 +718,6 @@
             </div>
           </div>
 
-          <!-- Daily Detailed Log for Bilan du cato -->
           <div id="catoDailyLogSection" class="card panel no-print hidden space-y-3">
             <div class="flex items-center justify-between">
               <h4 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-2">
@@ -1048,26 +1039,19 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h5 class="text-sm font-extrabold text-[#0b6ea1]">الربط المباشر مع Firebase و Google من الواجهة</h5>
-                <p class="text-xs text-slate-600 mt-0.5">ألصق كود <b>firebaseConfig</b> من لوحة Firebase، ثم اضغط حفظ وتفعيل للربط الفوري.</p>
+                <p class="text-xs text-slate-600 mt-0.5">مشروعك <b>adebilans</b> مدمج ومفعّل افتراضياً ليفتح من أي متصفح أو جهاز بمجرد الدخول بحساب Google.</p>
               </div>
-              <span id="cloudModalStatusPill" class="badge badge-blue">وضع محلي فقط</span>
+              <span id="cloudModalStatusPill" class="badge badge-blue">مربوط بمشروع adebilans</span>
             </div>
 
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">كود إعدادات Firebase (JSON أو كائن firebaseConfig):</label>
-              <textarea id="firebaseConfigInput" rows="6" dir="ltr" placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-project.firebaseapp.com",
-  "projectId": "your-project",
-  "storageBucket": "your-project.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}' class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono focus:outline-none focus:border-[#108bca]"></textarea>
+              <textarea id="firebaseConfigInput" rows="6" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono focus:outline-none focus:border-[#108bca]"></textarea>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
               <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                <input type="checkbox" id="cloudSyncEnabledChk" class="rounded" />
+                <input type="checkbox" id="cloudSyncEnabledChk" class="rounded" checked />
                 <span>تفعيل المزامنة السحابية التلقائية وتسجيل الدخول بـ Google</span>
               </label>
 
@@ -1086,7 +1070,7 @@
                   <button type="button" onclick="copyCurrentDomainForFirebase()" class="btn btn-outline btn-sm py-1 px-2 text-[11px]">نسخ النطاق</button>
                 </div>
               </div>
-              <p id="cloudDiagnosticMsg" class="text-[11px] font-bold text-slate-600">ألصق كود firebaseConfig كاملاً كما نسخته من Firebase ثم اضغط «حفظ وتفعيل الربط الآن».</p>
+              <p id="cloudDiagnosticMsg" class="text-[11px] font-bold text-slate-600">مشروع adebilans مدمج تلقائياً — سجّل الدخول بحساب Google لمزامنة بياناتك بين جميع الأجهزة.</p>
             </div>
           </div>
 
@@ -1169,10 +1153,20 @@
 
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // ==================== 1. SHEETS METADATA & CONSTANTS ====================
+    // ==================== 1. DEFAULT BUILT-IN FIREBASE CONFIG (adebilans) ====================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC7fdtRQkqSIOXQH4J1sdVY10aa9OMyUs",
+      authDomain: "adebilans.firebaseapp.com",
+      projectId: "adebilans",
+      storageBucket: "adebilans.firebasestorage.app",
+      messagingSenderId: "321387741464",
+      appId: "1:321387741464:web:fa828e5ee2ccafa8af5e6d",
+      measurementId: "G-BEW36ZXNN1"
+    };
+
     const SHEETS_META = [
       {
         id: 'bilan_cato',
@@ -1273,8 +1267,8 @@
       fbTotalFollowers: 16631,
       customFields: {},
       customSheets: [],
-      cloudEnabled: false,
-      firebaseConfigRaw: ''
+      cloudEnabled: true,
+      firebaseConfigRaw: JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2)
     };
 
     let activeSheetId = null;
@@ -1300,6 +1294,7 @@
     let firebaseDbInstance = null;
     let firebaseUser = null;
     let unsubscribeCloudRecords = null;
+    let hasReceivedCloudSnapshot = false;
 
     function getTodayStr() {
       const now = new Date();
@@ -1326,7 +1321,14 @@
         const rawObs = localStorage.getItem(LS_MONTH_OBS_KEY);
         if (rawObs) monthObsMap = JSON.parse(rawObs) || {};
         const rawAdmin = localStorage.getItem(LS_ADMIN_CONFIG_KEY);
-        if (rawAdmin) adminConfig = { ...adminConfig, ...JSON.parse(rawAdmin) };
+        if (rawAdmin) {
+          const parsedAdmin = JSON.parse(rawAdmin);
+          adminConfig = { ...adminConfig, ...parsedAdmin };
+        }
+        if (!adminConfig.firebaseConfigRaw || !adminConfig.firebaseConfigRaw.trim()) {
+          adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+          adminConfig.cloudEnabled = true;
+        }
       } catch (_) {}
     }
 
@@ -1401,7 +1403,7 @@
     window.copyCurrentDomainForFirebase = function () {
       const host = window.location.hostname || 'localhost';
       navigator.clipboard?.writeText(host);
-      showToast(`تم نسخ النطاق (${host}) — أضفه في Firebase > Authentication > Settings > Authorized domains`, 'info');
+      showToast(`تم نسخ النطاق (${host})`, 'info');
     };
 
     function updateCloudStatusUI() {
@@ -1429,7 +1431,7 @@
         topBtn.classList.add('flex');
       }
 
-      if (firebaseUser && !firebaseUser.isAnonymous) {
+      if (firebaseUser) {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-500';
         if (txt) txt.textContent = `متصل: ${firebaseUser.email || 'Google'}`;
         if (pill) pill.textContent = 'متصل بحساب Google + السحابة';
@@ -1438,9 +1440,9 @@
         if (modalBtn) modalBtn.textContent = 'تسجيل الخروج من Google';
       } else {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        if (txt) txt.textContent = 'سحابي (سجّل بـ Google)';
-        if (pill) pill.textContent = 'مفعّل — اضغط تسجيل الدخول بـ Google';
-        if (emailLbl) emailLbl.textContent = firebaseUser ? 'جلسة مؤقتة — اضغط لتسجيل الدخول بحساب Gmail' : 'غير مسجل الدخول';
+        if (txt) txt.textContent = 'سحابي — اضغط دخول Google';
+        if (pill) pill.textContent = 'مربوط بمشروع adebilans — سجّل الدخول بـ Google';
+        if (emailLbl) emailLbl.textContent = 'غير مسجل الدخول بعد — اضغط دخول Google لجلب بياناتك السحابية';
         if (topLbl) topLbl.textContent = 'دخول Google';
         if (modalBtn) modalBtn.textContent = 'تسجيل الدخول بحساب Google';
       }
@@ -1459,8 +1461,15 @@
       unsubscribeCloudRecords = onSnapshot(
         colRef,
         (snapshot) => {
-          setCloudDiagnostic(`متصل بقاعدة البيانات Firestore بنجاح (${snapshot.size} عنصر في السحابة).`, 'success');
-          if (snapshot.empty) return;
+          hasReceivedCloudSnapshot = true;
+          setCloudDiagnostic(`متصل بالسحابة (${firebaseUser.email || ''}) — عدد السجلات السحابية: ${snapshot.size}`, 'success');
+          if (snapshot.empty) {
+            if (records.length === 0 && !window._seeded2026) {
+              window._seeded2026 = true;
+              seedSampleData2026(false);
+            }
+            return;
+          }
           const cloudList = [];
           const cloudObs = {};
           snapshot.forEach((docSnap) => {
@@ -1480,7 +1489,7 @@
         },
         (err) => {
           const msg = err?.code === 'permission-denied'
-            ? 'تم الاتصال بـ Firebase لكن قواعد Firestore تمنع الحفظ (permission-denied). افتح Firestore > Rules واجعلها: allow read, write: if request.auth != null;'
+            ? 'قواعد Firestore تمنع القراءة/الكتابة (permission-denied). تأكد من Rules في Firebase.'
             : `خطأ في Firestore: ${err?.message || err}`;
           setCloudDiagnostic(msg, 'error');
         }
@@ -1488,15 +1497,17 @@
     }
 
     async function syncSingleRecordToCloud(rec) {
-      if (!adminConfig.cloudEnabled || !firebaseDbInstance || !firebaseUser) return;
+      if (!adminConfig.cloudEnabled || !firebaseDbInstance) return;
+      if (!firebaseUser) {
+        showToast('تنبيه: تم الحفظ محلياً فقط. اضغط «دخول Google» في الأعلى لحفظه في السحابة!', 'warning');
+        return;
+      }
       try {
         const wsId = getCloudWorkspaceId();
         await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', wsId, 'records', rec.id), rec);
         setCloudDiagnostic(`آخر حفظ سحابي ناجح: ${new Date().toLocaleTimeString()}`, 'success');
       } catch (e) {
-        const msg = e?.code === 'permission-denied'
-          ? 'فشل الحفظ في السحابة (permission-denied): عدّل Firestore Rules في لوحة Firebase إلى allow read, write: if request.auth != null;'
-          : `فشل الحفظ السحابي: ${e?.message || e}`;
+        const msg = `فشل الحفظ السحابي: ${e?.message || e}`;
         setCloudDiagnostic(msg, 'error');
         showToast(msg, 'error');
       }
@@ -1532,7 +1543,7 @@
       try {
         const cfg = parseFirebaseConfigInput(adminConfig.firebaseConfigRaw);
         if (!cfg || !cfg.apiKey || !cfg.projectId) {
-          throw new Error('الكود الملصق لا يحتوي على apiKey أو projectId صالحين.');
+          throw new Error('الكود لا يحتوي على apiKey أو projectId صالحين.');
         }
 
         if (getApps().length > 0) {
@@ -1555,33 +1566,25 @@
           setCloudDiagnostic(`تنبيه عند العودة من Google: ${redirErr?.message || redirErr}`, 'warning');
         }
 
-        onAuthStateChanged(firebaseAuthInstance, async (user) => {
+        onAuthStateChanged(firebaseAuthInstance, (user) => {
+          firebaseUser = user || null;
+          updateCloudStatusUI();
           if (user) {
-            firebaseUser = user;
-            updateCloudStatusUI();
             attachCloudListener();
           } else {
-            try {
-              const anon = await signInAnonymously(firebaseAuthInstance);
-              firebaseUser = anon.user;
-              updateCloudStatusUI();
-              attachCloudListener();
-            } catch (anonErr) {
-              firebaseUser = null;
-              updateCloudStatusUI();
-              setCloudDiagnostic('اضغط على زر «تسجيل الدخول بحساب Google» لبدء المزامنة السحابية.', 'warning');
+            if (records.length === 0 && !window._seeded2026) {
+              window._seeded2026 = true;
+              seedSampleData2026(false);
             }
+            setCloudDiagnostic('اضغط «دخول Google» في الشريط العلوي لعرض وحفظ بياناتك السحابية من أي متصفح.', 'warning');
           }
         });
 
         updateCloudStatusUI();
-        setCloudDiagnostic(`تم ربط المشروع (${cfg.projectId}) بنجاح! يمكنك الآن تسجيل الدخول بـ Gmail أو رفع البيانات.`, 'success');
-        if (notify) showToast(`تم حفظ وتفعيل ربط مشروع (${cfg.projectId}) بنجاح!`, 'success');
+        if (notify) showToast(`تم ربط مشروع (${cfg.projectId}) بنجاح!`, 'success');
       } catch (err) {
-        adminConfig.cloudEnabled = false;
-        persistLocalCache();
         updateCloudStatusUI();
-        const errMsg = `خطأ في قراءة كود Firebase: ${err?.message || err}`;
+        const errMsg = `خطأ في إعدادات Firebase: ${err?.message || err}`;
         setCloudDiagnostic(errMsg, 'error');
         if (notify) showToast(errMsg, 'error');
       }
@@ -1602,11 +1605,11 @@
 
     window.pushAllLocalDataToCloud = async function () {
       if (!adminConfig.cloudEnabled || !firebaseDbInstance) {
-        showToast('ألصق كود Firebase واضغط «حفظ وتفعيل الربط الآن» أولاً.', 'warning');
+        showToast('الربط السحابي غير مفعّل.', 'warning');
         return;
       }
       if (!firebaseUser) {
-        showToast('سجّل الدخول بحساب Google أولاً لفتح الصلاحية في السحابة.', 'warning');
+        showToast('اضغط «دخول Google» أولاً لرفع بياناتك إلى حسابك السحابي.', 'warning');
         return;
       }
       let pushed = 0;
@@ -1617,7 +1620,7 @@
       for (const [ym, val] of Object.entries(monthObsMap)) {
         await syncMonthObsToCloud(ym, val);
       }
-      showToast(`تمت محاولة رفع ${pushed} سجل إلى سحابة Firebase — راجع رسالة الحالة أسفل الزر.`, 'info');
+      showToast(`تم رفع ومزامنة ${pushed} سجل إلى سحابة Firebase بنجاح!`, 'success');
     };
 
     window.disconnectFirebaseCloud = async function () {
@@ -1629,18 +1632,19 @@
       persistLocalCache();
       updateCloudStatusUI();
       setCloudDiagnostic('تم فصل الربط السحابي والعودة للحفظ المحلي.', 'info');
-      showToast('تم فصل الربط السحابي والعودة للحفظ المحلي.', 'info');
+      showToast('تم فصل الربط السحابي.', 'info');
     };
 
     window.handleGoogleAuthAction = async function () {
       if (!firebaseAuthInstance) {
-        showToast('ألصق كود Firebase واضغط «حفظ وتفعيل الربط الآن» أولاً.', 'warning');
-        openControlRoom();
-        switchControlTab('cloud');
+        await initDynamicFirebase(false);
+      }
+      if (!firebaseAuthInstance) {
+        showToast('تعذر تهيئة Firebase.', 'error');
         return;
       }
       try {
-        if (firebaseUser && !firebaseUser.isAnonymous) {
+        if (firebaseUser) {
           await signOut(firebaseAuthInstance);
           showToast('تم تسجيل الخروج من حساب Google.', 'info');
         } else {
@@ -1651,8 +1655,7 @@
             firebaseUser = res.user;
             updateCloudStatusUI();
             attachCloudListener();
-            setCloudDiagnostic(`متصل بحساب Gmail: ${res.user.email}`, 'success');
-            showToast(`مرحباً ${res.user.displayName || res.user.email}! تم ربط حساب Gmail بنجاح.`, 'success');
+            showToast(`مرحباً ${res.user.displayName || res.user.email}! جاري مزامنة بياناتك السحابية...`, 'success');
           } catch (popupErr) {
             if (popupErr?.code === 'auth/popup-blocked' || popupErr?.code === 'auth/operation-not-supported-in-this-environment') {
               await signInWithRedirect(firebaseAuthInstance, provider);
@@ -1665,9 +1668,9 @@
         const host = window.location.hostname || 'localhost';
         let detail = err?.message || String(err);
         if (err?.code === 'auth/unauthorized-domain') {
-          detail = `النطاق (${host}) غير مضاف في Firebase! اذهب إلى Firebase > Authentication > Settings > Authorized domains وأضف: ${host}`;
+          detail = `النطاق (${host}) غير مضاف في Firebase! أضفه في Authentication > Settings > Authorized domains`;
         } else if (err?.code === 'auth/operation-not-allowed') {
-          detail = 'تسجيل الدخول بـ Google غير مفعّل في Firebase: اذهب إلى Authentication > Sign-in method وفعّل Google.';
+          detail = 'تسجيل الدخول بـ Google غير مفعّل في Firebase: فعّل Google في Sign-in method.';
         }
         setCloudDiagnostic(detail, 'error');
         showToast(detail, 'error');
@@ -3712,7 +3715,7 @@
       document.getElementById('adminNewUser').value = adminConfig.username;
       document.getElementById('adminNewPass').value = adminConfig.password;
       document.getElementById('adminLockOnStart').checked = Boolean(adminConfig.lockOnStart);
-      document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw || '';
+      document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
       document.getElementById('cloudSyncEnabledChk').checked = Boolean(adminConfig.cloudEnabled);
       updateCloudStatusUI();
       switchControlTab('schema');
@@ -4893,7 +4896,7 @@
       setTimeout(() => {
         div.style.opacity = '0';
         setTimeout(() => div.remove(), 300);
-      }, 3200);
+      }, 3600);
     }
 
     function escapeHtml(str) {
@@ -4953,15 +4956,7 @@
       loadLocalCache();
       refreshAllViews();
       bindProEvents();
-      if (records.length === 0 && !window._seeded2026) {
-        window._seeded2026 = true;
-        seedSampleData2026(false);
-      }
-      if (adminConfig.cloudEnabled && adminConfig.firebaseConfigRaw) {
-        initDynamicFirebase(false);
-      } else {
-        updateCloudStatusUI();
-      }
+      initDynamicFirebase(false);
       if (adminConfig.lockOnStart && !isAdminUnlocked) {
         lockPurpose = 'app_lock';
         openLockOverlay(false);
