@@ -6,6 +6,7 @@
   <title>نظام التسيير اليومي والحصيلة الشهرية والثلاثية - الجزائرية للمياه وحدة برج بوعريريج</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -375,13 +376,13 @@
               <div class="flex flex-wrap items-center gap-2">
                 <div class="inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
                   <select id="globalExportFormatSelect" class="bg-emerald-50 text-emerald-900 font-extrabold text-xs px-2.5 py-2 border-l border-emerald-300 focus:outline-none">
-                    <option value="xlsx" selected>.xlsx (Excel)</option>
+                    <option value="xlsx" selected>.xlsx (Excel المعتمد)</option>
                     <option value="xls">.xls (Excel 97-2003)</option>
                     <option value="ods">.ods (OpenDocument)</option>
                     <option value="html">.html (ويب)</option>
                   </select>
                   <button type="button" onclick="exportFullWorkbookWithFormat()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2">
-                    تصدير الحصيلة الكاملة
+                    تصدير الحصيلة الكاملة (للفترة المحددة)
                   </button>
                 </div>
 
@@ -651,20 +652,20 @@
 
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-5 card panel no-print space-y-4">
-              <!-- Step 1: Upload Custom Full-Page Template -->
+              <!-- Step 1: Upload Custom Word (.docx) Template OR A4 Background -->
               <div class="bg-[#f4f9fc] p-3.5 rounded-2xl border-2 border-[#108bca]/40 space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-extrabold text-[#0b6ea1]">1. الورقة النموذجية الخاصة بك (خلفية A4):</span>
+                  <span class="text-xs font-extrabold text-[#0b6ea1]">1. القالب النموذجي الرسمي (Word .docx أو صورة A4):</span>
                   <button type="button" onclick="resetCustomFlashAssets()" class="text-[11px] font-bold text-rose-600 underline">استعادة الافتراضي</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label class="btn btn-primary btn-sm cursor-pointer">
-                    <span>📄 رفع الورقة النموذجية (صورة A4)</span>
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'template_bg')" />
+                    <span>📘 رفع قالب Word (.docx)</span>
+                    <input type="file" accept=".docx" class="hidden" onchange="uploadCustomFlashDocxTemplate(event)" />
                   </label>
                   <label class="btn btn-outline btn-sm cursor-pointer">
-                    <span>💧 رفع شعار المؤسسة (اختياري)</span>
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'logo')" />
+                    <span>🖼️ رفع خلفية الورقة (A4)</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'template_bg')" />
                   </label>
                 </div>
                 <p id="flashTemplateStatusLabel" class="text-[11px] font-bold text-emerald-700"></p>
@@ -749,9 +750,9 @@
                       <label class="inline-flex items-center gap-1 text-[11px] font-bold">
                         <input type="checkbox" id="flashHideTitleBg" onchange="updateFlashLayoutLive()" /> بدون خلفية للعنوان
                       </label>
-                    </div>
-                  </div>
-                </div>
+              <div class="pt-2 flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveFlashInfeauToPlatform()" class="flex-1 btn btn-success py-2.5 text-xs">💾 اعتماد وحفظ</button>
+                <button type="button" onclick="downloadFlashInfeauWordDoc()" class="flex-1 btn btn-primary py-2.5 text-xs">📄 تحميل Word (.docx/.doc)</button>
               </div>
             </div>
 
@@ -796,7 +797,7 @@
                 <input type="date" id="flashArchEnd" oninput="renderFlashArchiveTable()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">بحث في الموضوع أو الرقم:</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">بحث في العنوان أو الرقم:</label>
                 <input type="text" id="flashArchSearch" oninput="renderFlashArchiveTable()" placeholder="رقم أو موضوع..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
               </div>
             </div>
@@ -804,6 +805,24 @@
             <div id="flashArchiveTableBox" class="overflow-x-auto border border-slate-200 rounded-xl"></div>
           </div>
         </section>
+
+        <!-- Flash Archive Preview Modal (Click on any title in archive) -->
+        <div id="flashArchiveViewerModal" class="no-print hidden fixed inset-0 z-[90] bg-slate-900/65 flex items-center justify-center p-4">
+          <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span class="badge badge-blue">معاينة النشرية من الأرشيف</span>
+                <h4 id="flashViewerModalTitle" class="text-base font-extrabold text-slate-900 mt-1"></h4>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="flashViewerEditBtn" class="btn btn-outline btn-sm">✏️ فتح في الاستوديو للتعديل</button>
+                <button type="button" id="flashViewerDownloadBtn" class="btn btn-primary btn-sm">📄 تحميل ملف Word</button>
+                <button type="button" onclick="closeFlashArchiveViewer()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+              </div>
+            </div>
+            <div id="flashViewerModalBody" class="overflow-auto flex-1 bg-slate-100 p-4 rounded-2xl"></div>
+          </div>
+        </div>
 
         <!-- ==================== FREE EXCEL WORKSPACE ==================== -->
         <section id="excelLabView" class="hidden space-y-5">
@@ -1131,6 +1150,8 @@
       customSheets: [],
       sheetDesigns: {},
       customFlashTemplateBg: '',
+      customFlashDocxBase64: '',
+      customFlashDocxName: '',
       customFlashHeader: '',
       customFlashLogo: '',
       flashLayout: {
@@ -1558,8 +1579,25 @@
       reader.readAsDataURL(file);
     };
 
+    window.uploadCustomFlashDocxTemplate = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        adminConfig.customFlashDocxBase64 = e.target.result;
+        adminConfig.customFlashDocxName = file.name;
+        persistLocalCache();
+        renderFlashInfeauPreview();
+        showToast(`تم اعتماد ملف Word النموذجي (${file.name}) بنجاح!`, 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
     window.resetCustomFlashAssets = function () {
       adminConfig.customFlashTemplateBg = '';
+      adminConfig.customFlashDocxBase64 = '';
+      adminConfig.customFlashDocxName = '';
       adminConfig.customFlashHeader = '';
       adminConfig.customFlashLogo = '';
       persistLocalCache();
@@ -1669,12 +1707,17 @@
       const l = adminConfig.flashLayout || {};
       const barColor = l.barColor || '#0284c7';
       const hasCustomBg = Boolean(adminConfig.customFlashTemplateBg);
+      const hasCustomDocx = Boolean(adminConfig.customFlashDocxBase64);
 
       const statusLbl = document.getElementById('flashTemplateStatusLabel');
       if (statusLbl) {
-        statusLbl.textContent = hasCustomBg
-          ? '✅ الورقة النموذجية المرفوعة مفعّلة كخلفية A4 — اضبط الإحداثيات بالأسفل'
-          : 'ℹ️ يمكنك رفع صورتك النموذجية A4 أو العمل على القالب الأزرق الافتراضي';
+        if (hasCustomDocx) {
+          statusLbl.textContent = `✅ قالب Word (.docx) المعتمد: ${adminConfig.customFlashDocxName || 'نموذج الوحدة'}`;
+        } else if (hasCustomBg) {
+          statusLbl.textContent = '✅ الورقة النموذجية المرفوعة مفعّلة كخلفية A4 — اضبط الإحداثيات بالأسفل';
+        } else {
+          statusLbl.textContent = 'ℹ️ ارفع ملف Word (.docx) النموذجي أو صورة الورقة A4 للكتابة عليها';
+        }
       }
 
       let photosHtml = '';
@@ -1744,6 +1787,8 @@
       const yr = dateIso.slice(0, 4);
       const numOnly = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
       const title = (document.getElementById('flashGenTitle')?.value || '').trim();
+      const leadText = (document.getElementById('flashGenLeadText')?.value || '').trim();
+      const closingText = (document.getElementById('flashGenClosingText')?.value || '').trim();
       if (!title) { showToast('يرجى كتابة عنوان النشرية أولاً.', 'warning'); return; }
 
       saveRecordToStore({
@@ -1755,13 +1800,65 @@
           theme: title,
           date: dateIso,
           numero: numOnly,
-          observation: (document.getElementById('flashGenLeadText')?.value || '').slice(0, 120)
+          observation: leadText.slice(0, 140),
+          fullLeadText: leadText,
+          fullClosingText: closingText,
+          photos: [...flashGenPhotosDataUrls]
         }
       });
       document.getElementById('flashGenNumber').value = getNextAnnualFlashNumber(yr);
       renderFlashInfeauPreview();
       renderFlashArchiveTable();
-      showToast(`تم حفظ النشرية رقم (${numOnly}) في جدول والأرشيف بنجاح!`, 'success');
+      showToast(`تم حفظ النشرية رقم (${numOnly}) في الجدول والأرشيف بنجاح!`, 'success');
+    };
+
+    window.downloadFlashInfeauWordDoc = async function () {
+      const dateIso = document.getElementById('flashGenDate')?.value || getTodayStr();
+      const numFormatted = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
+      const title = (document.getElementById('flashGenTitle')?.value || '').trim() || 'عنوان النشرية';
+      const leadText = (document.getElementById('flashGenLeadText')?.value || '').trim();
+      const closingText = (document.getElementById('flashGenClosingText')?.value || '').trim();
+      const arabicDate = formatArabicDateLabel(dateIso);
+
+      // If user uploaded an official .docx template, inject the new title, paragraphs, date & number directly into it
+      if (adminConfig.customFlashDocxBase64 && typeof JSZip !== 'undefined') {
+        try {
+          const base64Data = adminConfig.customFlashDocxBase64.split(',')[1];
+          const zip = await JSZip.loadAsync(base64Data, { base64: true });
+          const docXmlFile = zip.file('word/document.xml');
+          if (docXmlFile) {
+            let xmlStr = await docXmlFile.async('string');
+            const escXml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const newParagraphsXml = `
+              <w:p><w:pPr><w:jc w:val="center"/><w:bidi/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/><w:color w:val="0284C7"/></w:rPr><w:t>${escXml(title)}</w:t></w:r></w:p>
+              <w:p><w:pPr><w:jc w:val="both"/><w:bidi/></w:pPr><w:r><w:rPr><w:sz w:val="26"/></w:rPr><w:t>${escXml(leadText)}</w:t></w:r></w:p>
+              ${closingText ? `<w:p><w:pPr><w:jc w:val="both"/><w:bidi/></w:pPr><w:r><w:rPr><w:sz w:val="26"/></w:rPr><w:t>${escXml(closingText)}</w:t></w:r></w:p>` : ''}
+              <w:p><w:pPr><w:jc w:val="left"/><w:bidi/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="0369A1"/></w:rPr><w:t>${escXml(arabicDate)} — الرقم : ${escXml(numFormatted)}</w:t></w:r></w:p>
+            `;
+            xmlStr = xmlStr.replace(/<w:sectPr[\s\S]*?<\/w:sectPr>/, (match) => `${newParagraphsXml}${match}`);
+            zip.file('word/document.xml', xmlStr);
+            const outBlob = await zip.generateAsync({ type: 'blob' });
+            const url = URL.createObjectURL(outBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Flash_InfEau_${numFormatted}_${dateIso}.docx`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`تم توليد ملف Word (.docx) على نموذجك الرسمي بنجاح!`, 'success');
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const wordHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar"><head><meta charset="utf-8" /></head><body>${buildFlashInfeauSheetHtml(true)}</body></html>`;
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Flash_InfEau_${numFormatted}_${dateIso}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`تم تحميل ملف Word لنشرية رقم ${numFormatted}!`, 'success');
     };
 
     window.downloadFlashInfeauWordDoc = function () {
@@ -1823,22 +1920,28 @@
         <table class="excel-grid text-xs" dir="rtl">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th class="p-2.5 text-center w-24">الرقم</th>
-              <th class="p-2.5 text-center w-32">التاريخ</th>
-              <th class="p-2.5 text-right">موضوع النشرية (Thème)</th>
-              <th class="p-2.5 text-right">ملاحظات / مصدر</th>
-              <th class="p-2.5 text-center w-28">إجراءات</th>
+              <th class="p-2.5 text-center w-20">الرقم</th>
+              <th class="p-2.5 text-center w-28">التاريخ</th>
+              <th class="p-2.5 text-right">عنوان النشرية (اضغط للمعاينة كملف Word)</th>
+              <th class="p-2.5 text-right">مقتطف / مصدر</th>
+              <th class="p-2.5 text-center w-32">إجراءات</th>
             </tr>
           </thead>
           <tbody>
             ${list.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-500 font-bold">لا توجد نشريات Flash Inf'EAU في المدة المحددة.</td></tr>` : list.map((r) => `
-              <tr class="hover:bg-sky-50/50">
+              <tr class="hover:bg-sky-50/70 transition">
                 <td class="p-2 text-center font-extrabold text-[#0b6ea1]">${escapeHtml(String(r.data?.numero || '').replace(/\/\d{4}/, ''))}</td>
                 <td class="p-2 text-center font-bold" dir="ltr">${escapeHtml(r.data?.date || '')}</td>
-                <td class="p-2 font-bold">${escapeHtml(r.data?.theme || r.data?.intitule || '')}</td>
+                <td class="p-2 font-extrabold">
+                  <button type="button" onclick="openFlashArchiveViewer('${r.id}')" class="text-right text-[#0b6ea1] hover:underline flex items-center gap-1.5">
+                    <span>📄</span>
+                    <span>${escapeHtml(r.data?.theme || r.data?.intitule || '')}</span>
+                  </button>
+                </td>
                 <td class="p-2 text-slate-600">${escapeHtml(r.data?.observation || '')}</td>
                 <td class="p-2 text-center whitespace-nowrap">
-                  <button type="button" onclick="loadArchiveFlashIntoEditor('${r.id}')" title="فتح في المحرر" class="px-2 py-1 bg-sky-100 text-[#0b6ea1] rounded font-bold">تحرير</button>
+                  <button type="button" onclick="openFlashArchiveViewer('${r.id}')" title="معاينة Word" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded font-bold">معاينة</button>
+                  <button type="button" onclick="loadArchiveFlashIntoEditor('${r.id}')" title="فتح في الاستوديو" class="px-2 py-1 bg-sky-100 text-[#0b6ea1] rounded font-bold">تعديل</button>
                   <button type="button" onclick="confirmDeleteRecord('${r.id}'); setTimeout(renderFlashArchiveTable, 400);" title="حذف" class="px-2 py-1 bg-rose-100 text-rose-700 rounded font-bold">حذف</button>
                 </td>
               </tr>
@@ -1848,6 +1951,82 @@
       `;
     };
 
+    window.openFlashArchiveViewer = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      const d = rec.data || {};
+      const numFormatted = String(d.numero || '01').replace(/\/\d{4}/, '').padStart(2, '0');
+      const arabicDate = formatArabicDateLabel(d.date || getTodayStr());
+      const title = d.theme || d.intitule || '';
+      const lead = d.fullLeadText || d.observation || '';
+      const closing = d.fullClosingText || '';
+      const photos = Array.isArray(d.photos) ? d.photos : [];
+
+      let photosGridHtml = '';
+      if (photos.length > 0) {
+        const rows = [];
+        for (let i = 0; i < photos.length; i += 2) {
+          rows.push(`<tr>
+            <td style="width:${photos[i + 1] ? '50%' : '100%'};padding:4px;"><img src="${photos[i]}" style="width:100%;max-height:200px;object-fit:cover;border-radius:6px;" /></td>
+            ${photos[i + 1] ? `<td style="width:50%;padding:4px;"><img src="${photos[i + 1]}" style="width:100%;max-height:200px;object-fit:cover;border-radius:6px;" /></td>` : ''}
+          </tr>`);
+        }
+        photosGridHtml = `<table style="width:100%;border-collapse:collapse;margin:10px 0;">${rows.join('')}</table>`;
+      }
+
+      const sheetHtml = `
+        <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;background:#ffffff;max-width:760px;margin:0 auto;border:1px solid #cbd5e1;box-shadow:0 8px 24px rgba(0,0,0,0.08);display:flex;flex-direction:column;justify-content:space-between;min-height:920px;">
+          <div>
+            <img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:165px;object-fit:cover;display:block;" />
+            <div style="padding:14px 28px;">
+              <div style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 16px;border-radius:6px;font-size:17px;font-weight:800;margin-bottom:14px;">
+                ${escapeHtml(title)}
+              </div>
+              <p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;">
+                ${escapeHtml(lead).replace(/\n/g, '<br/>')}
+              </p>
+              ${photosGridHtml}
+              ${closing ? `<p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;margin-top:10px;">${escapeHtml(closing).replace(/\n/g, '<br/>')}</p>` : ''}
+            </div>
+          </div>
+          <div style="padding:12px 28px 18px;border-top:2px solid #0284c7;margin-top:16px;">
+            <table style="width:100%;direction:rtl;">
+              <tr>
+                <td style="text-align:right;vertical-align:middle;">
+                  <table><tr>
+                    <td style="padding-left:10px;"><img src="${getDefaultAdeLogoUri()}" style="width:48px;height:56px;" /></td>
+                    <td style="font-size:14px;font-weight:800;color:#0284c7;">الجزائرية للمياه<br/>وحدة برج بوعريريج</td>
+                  </tr></table>
+                </td>
+                <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:#0284c7;">
+                  ${escapeHtml(arabicDate)}<br/>الرقـــــم : ${escapeHtml(numFormatted)}
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('flashViewerModalTitle').textContent = `${numFormatted} — ${title}`;
+      document.getElementById('flashViewerModalBody').innerHTML = sheetHtml;
+      document.getElementById('flashViewerEditBtn').onclick = () => { closeFlashArchiveViewer(); loadArchiveFlashIntoEditor(id); };
+      document.getElementById('flashViewerDownloadBtn').onclick = () => {
+        const wHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar"><head><meta charset="utf-8" /></head><body>${sheetHtml}</body></html>`;
+        const blob = new Blob(['\ufeff', wHtml], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Flash_InfEau_${numFormatted}_${d.date || getTodayStr()}.doc`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      document.getElementById('flashArchiveViewerModal').classList.remove('hidden');
+    };
+
+    window.closeFlashArchiveViewer = function () {
+      document.getElementById('flashArchiveViewerModal').classList.add('hidden');
+    };
+
     window.loadArchiveFlashIntoEditor = function (id) {
       const rec = records.find((r) => r.id === id);
       if (!rec) return;
@@ -1855,10 +2034,15 @@
       const numMatch = String(rec.data?.numero || '1').match(/(\d+)/);
       document.getElementById('flashGenNumber').value = numMatch ? parseInt(numMatch[1], 10) : 1;
       document.getElementById('flashGenTitle').value = rec.data?.theme || '';
-      document.getElementById('flashGenLeadText').value = rec.data?.observation || '';
+      document.getElementById('flashGenLeadText').value = rec.data?.fullLeadText || rec.data?.observation || '';
+      document.getElementById('flashGenClosingText').value = rec.data?.fullClosingText || '';
+      if (Array.isArray(rec.data?.photos)) {
+        flashGenPhotosDataUrls = [...rec.data.photos];
+        document.getElementById('flashThumbsBar').innerHTML = flashGenPhotosDataUrls.map((s) => `<img src="${s}" class="w-full h-14 object-cover rounded border" />`).join('');
+      }
       renderFlashInfeauPreview();
       document.getElementById('flashGeneratorView').scrollIntoView({ behavior: 'smooth' });
-      showToast('تم تحميل النشرية في المحرر.', 'info');
+      showToast('تم تحميل النشرية في الاستوديو.', 'info');
     };
 
     window.importFlashArchiveWordFiles = async function (event) {
@@ -1871,11 +2055,42 @@
       for (const file of files) {
         try {
           const buf = await file.arrayBuffer();
-          const rawStr = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(buf));
-          const xmlMatches = rawStr.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
-          const textContent = xmlMatches
-            ? xmlMatches.map((m) => m.replace(/<[^>]+>/g, '')).join(' ')
-            : rawStr.replace(/<[^>]+>/g, '\n').replace(/[^\u0600-\u06FFa-zA-Z0-9\s:\/\-().,\n]/g, ' ');
+          let paragraphs = [];
+          let embeddedPhotos = [];
+
+          // Parse true .docx XML paragraphs & embedded images using JSZip
+          if (file.name.toLowerCase().endsWith('.docx') && typeof JSZip !== 'undefined') {
+            try {
+              const zip = await JSZip.loadAsync(buf);
+              const xmlFile = zip.file('word/document.xml');
+              if (xmlFile) {
+                const xmlText = await xmlFile.async('string');
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+                const pNodes = Array.from(xmlDoc.getElementsByTagName('w:p'));
+                pNodes.forEach((p) => {
+                  const tNodes = Array.from(p.getElementsByTagName('w:t'));
+                  const line = tNodes.map((t) => t.textContent || '').join('').trim();
+                  if (line && !paragraphs.includes(line)) paragraphs.push(line);
+                });
+              }
+              const mediaFiles = Object.keys(zip.files).filter((k) => k.startsWith('word/media/') && /\.(jpg|jpeg|png)$/i.test(k));
+              for (const mf of mediaFiles.slice(0, 4)) {
+                const b64 = await zip.file(mf).async('base64');
+                const ext = mf.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+                if (b64.length < 450000) embeddedPhotos.push(`data:${ext};base64,${b64}`);
+              }
+            } catch (_) {}
+          }
+
+          if (!paragraphs.length) {
+            const rawStr = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(buf));
+            const xmlMatches = rawStr.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
+            const fallbackText = xmlMatches
+              ? xmlMatches.map((m) => m.replace(/<[^>]+>/g, '')).join('\n')
+              : rawStr.replace(/<[^>]+>/g, '\n').replace(/[^\u0600-\u06FFa-zA-Z0-9\s:\/\-().,\n]/g, ' ');
+            paragraphs = fallbackText.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 4);
+          }
 
           const fileName = file.name.replace(/\.(docx|doc)$/i, '');
           const numInName = fileName.match(/(\d{1,2})[-_](\d{1,2})\s*(\d{4})/);
@@ -1883,21 +2098,35 @@
             ? `${numInName[3]}-${numInName[1].padStart(2, '0')}-${numInName[2].padStart(2, '0')}`
             : anchorDate;
           const yr = extractedDate.slice(0, 4);
-          const extractedNum = numInName
-            ? numInName[2].padStart(2, '0')
-            : String(getNextAnnualFlashNumber(yr)).padStart(2, '0');
 
-          const cleanLines = textContent.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 5 && !/الجزائرية للمياه|وحدة برج بوعريريج/.test(l));
+          const filteredLines = paragraphs.filter(
+            (l) => l.length > 5 && !/^(الجزائرية للمياه|وحدة برج بوعريريج|Flash|Inf|EAU|الرقم|الرقـــــم|\d{2}\s+[\u0600-\u06FF]+\s+\d{4})/i.test(l)
+          );
+          const numLine = paragraphs.find((l) => /الرق[ـ\s]*م\s*[:：]\s*(\d+)/.test(l));
+          const numMatchFromDoc = numLine?.match(/الرق[ـ\s]*م\s*[:：]\s*(\d+)/);
+          const extractedNum = numMatchFromDoc
+            ? numMatchFromDoc[1].padStart(2, '0')
+            : numInName
+              ? numInName[2].padStart(2, '0')
+              : String(getNextAnnualFlashNumber(yr)).padStart(2, '0');
+
+          const extractedTitle = filteredLines[0] || fileName;
+          const extractedLead = filteredLines[1] || '';
+          const extractedClosing = filteredLines.slice(2).join('\n');
+
           saveRecordToStore({
             id: `flash_arch_${Date.now()}_${importedCount}`,
             sheetId: 'flache_infeau',
             data: {
               unite: 'ADE BORDJ BOU ARRERIDJ',
               intitule: `Flash InF'Eau ${extractedNum}`,
-              theme: cleanLines[0] || fileName,
+              theme: extractedTitle,
               date: extractedDate,
               numero: extractedNum,
-              observation: `مستورد من الأرشيف (${file.name})`
+              observation: extractedLead.slice(0, 140) || `مستورد من الأرشيف (${file.name})`,
+              fullLeadText: extractedLead,
+              fullClosingText: extractedClosing,
+              photos: embeddedPhotos
             }
           });
           importedCount++;
@@ -1905,7 +2134,7 @@
       }
       event.target.value = '';
       renderFlashArchiveTable();
-      if (importedCount > 0) showToast(`تم استيراد وترتيب ${importedCount} ملف من أرشيف Flash Inf'EAU بنجاح!`, 'success');
+      if (importedCount > 0) showToast(`تم استيراد ${importedCount} ملف Word واستخراج عناوينها وصورها بنجاح!`, 'success');
     };
 
     // ==================== CORE DATA & NAVIGATION ====================
@@ -2530,15 +2759,19 @@
       if (typeof XLSX === 'undefined') return;
       const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
       const wb = XLSX.utils.book_new();
+      const periodSuffix = (globalStartDate || globalEndDate)
+        ? `${globalStartDate || 'بداية'}_إلى_${globalEndDate || 'نهاية'}`
+        : getTodayStr();
+
       getAllSheetsMeta().forEach((s) => {
-        const rows = s.id === 'bilan_trimest'
-          ? records.filter((r) => r.sheetId === 'bilan_cato').map((r) => r.data)
-          : records.filter((r) => r.sheetId === s.id).map((r) => r.data);
-        const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Néant' }]);
+        const filteredRows = s.id === 'bilan_trimest'
+          ? filterByDateAndKeyword('bilan_cato', false).map((r) => r.data)
+          : filterByDateAndKeyword(s.id, false).map((r) => r.data);
+        const ws = XLSX.utils.json_to_sheet(filteredRows.length ? filteredRows : [{ Periode: getFormattedPeriodLabel(), Etat: 'Néant' }]);
         XLSX.utils.book_append_sheet(wb, ws, s.excelName.slice(0, 31));
       });
-      XLSX.writeFile(wb, `الحصيلة_الكاملة_ADE_BBA_${getTodayStr()}.${fmt}`, { bookType: fmt });
-      showToast(`تم التصدير بصيغة .${fmt} بنجاح!`, 'success');
+      XLSX.writeFile(wb, `الحصيلة_الكاملة_ADE_BBA_${periodSuffix}.${fmt}`, { bookType: fmt });
+      showToast(`تم تصدير مصنف (${fmt.toUpperCase()}) شامل لجميع الصفحات للفترة المحددة!`, 'success');
     };
 
     window.exportSingleSheetWithChosenFormat = function () {
@@ -2998,17 +3231,82 @@
     };
 
     window.openPresentationView = function () {
-      activeSheetId = null; currentSpecialView = 'presentation'; closeSidebar(); renderSidebarNav();
+      activeSheetId = null; currentSpecialView = 'presentation'; currentSlideIdx = 0; closeSidebar(); renderSidebarNav();
       ['homeView', 'sheetView', 'flashGeneratorView', 'excelLabView'].forEach((id) => document.getElementById(id).classList.add('hidden'));
       document.getElementById('presentationView').classList.remove('hidden');
       document.getElementById('btnBackHome').classList.remove('hidden');
+      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('presStartDate').value = globalStartDate || `${yr}-01-01`;
+      document.getElementById('presEndDate').value = globalEndDate || `${yr}-06-30`;
       renderPresentationDeck();
     };
+
+    window.goToSlide = function (idx) {
+      currentSlideIdx = idx;
+      document.querySelectorAll('.exec-slide').forEach((el, i) => el.classList.toggle('hidden', i !== currentSlideIdx));
+      document.querySelectorAll('.slide-pill-btn').forEach((btn, i) => {
+        btn.className = i === currentSlideIdx ? 'slide-pill-btn btn btn-primary btn-sm' : 'slide-pill-btn btn btn-outline btn-sm';
+      });
+    };
+
     window.renderPresentationDeck = function () {
+      const start = document.getElementById('presStartDate')?.value || '2026-01-01';
+      const end = document.getElementById('presEndDate')?.value || '2026-06-30';
+      const inRange = (sheetId) => records.filter((r) => r.sheetId === sheetId && (!start || (r.data?.date || '') >= start) && (!end || (r.data?.date || '') <= end));
+
+      const commList = inRange('comm_presse'), presseList = inRange('veille_presse');
+      const flashList = inRange('flache_infeau'), radioTvList = inRange('radio_tv');
+      const fbList = inRange('facebook'), ytList = inRange('youtube'), assocList = inRange('associations'), catoList = inRange('bilan_cato');
+
+      const sumCato = (k) => catoList.reduce((s, r) => s + Number(r.data?.[k] || 0), 0);
+      const totalReg = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`reg_${k}`), 0);
+      const totalTrt = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`trt_${k}`), 0);
+      const trtRate = totalReg > 0 ? Math.round((totalTrt / totalReg) * 100) : 0;
+
+      const monthsSeq = getMonthsSequenceInRange(start, end);
+      const monthlyBars = monthsSeq.map((m) => ({ label: m.label, count: records.filter((r) => (r.data?.date || '').startsWith(m.ym)).length }));
+      const maxMonthly = Math.max(1, ...monthlyBars.map((x) => x.count));
+
+      const slides = [
+        '1. المؤشرات العامة',
+        '2. المنحنى الشهري للنشاط',
+        '3. الصحافة والإذاعة والفلاش أنفو',
+        '4. التواصل الرقمي والجمعيات',
+        '5. مركز الاستقبال CATO (1593)'
+      ];
+      document.getElementById('slideNavPills').innerHTML = slides.map((t, i) => `<button type="button" onclick="goToSlide(${i})" class="slide-pill-btn btn ${i === 0 ? 'btn-primary' : 'btn-outline'} btn-sm">${t}</button>`).join('');
+
       document.getElementById('presentationDeckContainer').innerHTML = `
-        <div class="rounded-3xl bg-gradient-to-br from-[#075f8c] to-[#0e7fb8] text-white p-10 space-y-4">
-          <h2 class="text-3xl font-extrabold">الحصيلة التنفيذية لخلية الاتصال — وحدة برج بوعريريج</h2>
-          <p class="text-sm">إجمالي السجلات المسجلة في المنصة: ${records.length}</p>
+        <div class="exec-slide rounded-3xl bg-gradient-to-br from-[#075f8c] via-[#0e7fb8] to-[#083344] text-white p-8 sm:p-10 space-y-6 shadow-xl">
+          <div class="border-b border-white/20 pb-4">
+            <p class="text-xs font-bold text-sky-200">المؤسسة العمومية الجزائرية للمياه — وحدة برج بوعريريج</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">الحصيلة التنفيذية لخلية الاتصال ومركز CATO</h2>
+            <p class="text-xs font-bold text-sky-100 mt-1">من ${formatArabicDateLabel(start)} إلى غاية ${formatArabicDateLabel(end)}</p>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">الصحافة والبيانات</p><p class="text-3xl font-extrabold mt-1">${presseList.length + commList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">نشرات Flash InF'Eau</p><p class="text-3xl font-extrabold mt-1">${flashList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">فيسبوك ويوتيوب</p><p class="text-3xl font-extrabold mt-1">${fbList.length + ytList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">مكالمات CATO (1593)</p><p class="text-3xl font-extrabold mt-1">${totalReg}</p></div>
+          </div>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-6 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">تطور النشاط الإعلامي والعملياتي حسب الأشهر</h3>
+          <div class="flex items-end justify-around gap-3 h-60 pt-6 border-b-2 border-slate-300">
+            ${monthlyBars.map((b) => `<div class="flex flex-col items-center gap-2 flex-1 h-full justify-end"><span class="text-xs font-extrabold text-[#0b6ea1]">${b.count}</span><div style="height:${Math.max(8, Math.round((b.count / maxMonthly) * 100))}%" class="w-full max-w-[52px] rounded-t-xl bg-gradient-to-t from-[#0b6ea1] to-[#38bdf8]"></div><span class="text-[11px] font-bold text-slate-700 text-center">${escapeHtml(b.label)}</span></div>`).join('')}
+          </div>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">الرصد الإعلامي، الإذاعة والتلفزيون، والفلاش أنفو</h3>
+          <p class="text-sm font-bold text-slate-700">البيانات الصحفية: ${commList.length} | المقالات الصحفية: ${presseList.length} | Flash InF'Eau: ${flashList.length} | التدخلات الإذاعية والتلفزيونية: ${radioTvList.length}</p>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">التواصل الرقمي ولقاءات المجتمع المدني</h3>
+          <p class="text-sm font-bold text-slate-700">منشورات فيسبوك: ${fbList.length} | متابعو الصفحة: ${adminConfig.fbTotalFollowers || 16631} | روبورتاجات يوتيوب: ${ytList.length} | لقاءات الجمعيات: ${assocList.length}</p>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">مركز الاستقبال الهاتفي CATO (${totalReg} مكالمة — نسبة المعالجة ${trtRate}%)</h3>
+          <p class="text-sm font-bold text-emerald-700">إجمالي الشكاوى المعالجة: ${totalTrt} من أصل ${totalReg} شكوى مسجلة.</p>
         </div>
       `;
     };
