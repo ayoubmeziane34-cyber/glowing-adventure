@@ -633,9 +633,9 @@
         <section id="flashGeneratorView" class="hidden space-y-5">
           <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
-              <span class="badge badge-blue">⚡ صفحة واستوديو Flash Inf'EAU المستقل</span>
-              <h2 class="text-xl font-extrabold text-slate-900 mt-1">تصميم النشرية الإعلامية الآلي + استيراد أرشيف Word</h2>
-              <p class="text-xs text-slate-600 mt-0.5">أدخل العنوان والتعبير وارفع الصور الميدانية، أو استورد ملفات Word القديمة دفعة واحدة ليتم ترقيمها وترتيبها حسب الشهر تلقائياً.</p>
+              <span class="badge badge-blue">⚡ استوديو وأرشيف Flash Inf'EAU القابل للضبط الحر</span>
+              <h2 class="text-xl font-extrabold text-slate-900 mt-1">رفع الورقة النموذجية، ضبط أماكن النصوص والصور، والأرشيف الزمني</h2>
+              <p class="text-xs text-slate-600 mt-0.5">ارفع صورة ورقتك النموذجية، حدد بدقة مكان العنوان، النص الأول، الصور، النص الثاني، والرقم (01، 02...)، وفلتر الأرشيف بالتواريخ والمدة.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-outline btn-sm">عرض جدول Flache InF'Eau</button>
@@ -651,18 +651,33 @@
 
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-5 card panel no-print space-y-4">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h3 class="text-sm font-extrabold text-slate-900">إعداد النشرية وتخصيص الورقة</h3>
-                <span id="flashAutoNumBadge" class="badge badge-blue">الرقم التلقائي: 01 / 2026</span>
+              <!-- Step 1: Upload Custom Full-Page Template -->
+              <div class="bg-[#f4f9fc] p-3.5 rounded-2xl border-2 border-[#108bca]/40 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-[#0b6ea1]">1. الورقة النموذجية الخاصة بك (خلفية A4):</span>
+                  <button type="button" onclick="resetCustomFlashAssets()" class="text-[11px] font-bold text-rose-600 underline">استعادة الافتراضي</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="btn btn-primary btn-sm cursor-pointer">
+                    <span>📄 رفع الورقة النموذجية (صورة A4)</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'template_bg')" />
+                  </label>
+                  <label class="btn btn-outline btn-sm cursor-pointer">
+                    <span>💧 رفع شعار المؤسسة (اختياري)</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'logo')" />
+                  </label>
+                </div>
+                <p id="flashTemplateStatusLabel" class="text-[11px] font-bold text-emerald-700"></p>
               </div>
 
+              <!-- Step 2: Content & Number (01, 02...) -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الصدور:</label>
                   <input type="date" id="flashGenDate" onchange="onFlashDateOrNumberChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-[#108bca] mb-1">الرقم التسلسلي للسنة:</label>
+                  <label class="block text-xs font-bold text-[#108bca] mb-1">رقم الفلاش (صيغة 01، 02...):</label>
                   <input type="number" min="1" id="flashGenNumber" oninput="renderFlashInfeauPreview()" class="w-full rounded-xl border border-sky-300 bg-[#e6f4fb]/50 px-3 py-2 text-xs font-extrabold text-[#0b6ea1]" />
                 </div>
               </div>
@@ -673,13 +688,13 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">التعبير / الفقرة الافتتاحية (أعلى الصور):</label>
-                <textarea id="flashGenLeadText" rows="4" oninput="renderFlashInfeauPreview()" placeholder="اكتب الفقرة التمهيدية هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed"></textarea>
+                <label class="block text-xs font-bold text-slate-700 mb-1">النص الأول (التعبير الافتتاحي):</label>
+                <textarea id="flashGenLeadText" rows="3" oninput="renderFlashInfeauPreview()" placeholder="اكتب النص الأول هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed"></textarea>
               </div>
 
-              <div class="space-y-2 bg-[#f4f9fc] p-3.5 rounded-2xl border border-sky-200">
+              <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div class="flex items-center justify-between">
-                  <label class="text-xs font-extrabold text-[#0b6ea1]">الصور الميدانية (حتى 4 صور):</label>
+                  <label class="text-xs font-extrabold text-slate-800">الصور الميدانية (1 إلى 4 صور):</label>
                   <button type="button" onclick="clearFlashGenPhotos()" class="text-[11px] font-bold text-rose-600">مسح الصور</button>
                 </div>
                 <input type="file" id="flashGenPhotosInput" accept="image/*" multiple onchange="handleFlashPhotosUpload(event)" class="w-full text-xs font-bold" />
@@ -687,27 +702,55 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">الفقرة الختامية (أسفل الصور):</label>
-                <textarea id="flashGenClosingText" rows="3" oninput="renderFlashInfeauPreview()" placeholder="اكتب التفاصيل الختامية هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed"></textarea>
+                <label class="block text-xs font-bold text-slate-700 mb-1">النص الثاني (التعبير الختامي):</label>
+                <textarea id="flashGenClosingText" rows="3" oninput="renderFlashInfeauPreview()" placeholder="اكتب النص الثاني هنا..." class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed"></textarea>
               </div>
 
-              <!-- Custom Header & Logo Overrides -->
-              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 text-xs">
-                <p class="font-extrabold text-slate-800">🎨 تخصيص الشعارات وألوان الورقة النموذجية:</p>
-                <div class="grid grid-cols-2 gap-2">
-                  <label class="btn btn-outline btn-sm cursor-pointer">
-                    <span>رفع ترويسة مخصصة</span>
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'header')" />
-                  </label>
-                  <label class="btn btn-outline btn-sm cursor-pointer">
-                    <span>رفع شعار الوحدة</span>
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'logo')" />
-                  </label>
+              <!-- Step 3: Exact Positioning Controls for Title, Text 1, Photos, Text 2, Footer -->
+              <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-300 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-amber-950">🎯 تحديد أماكن العناصر على الورقة (بالمليمتر/بكسل):</span>
+                  <button type="button" onclick="saveFlashLayoutSettings()" class="btn btn-success btn-sm py-1 px-2.5 text-[11px]">حفظ التموضع</button>
                 </div>
-                <div class="flex items-center justify-between pt-1">
-                  <span class="font-bold">لون شريط العنوان:</span>
-                  <input type="color" id="flashThemeColorPicker" value="#0284c7" oninput="renderFlashInfeauPreview()" class="h-7 w-12 rounded cursor-pointer" />
-                  <button type="button" onclick="resetCustomFlashAssets()" class="text-rose-600 font-bold underline">استعادة الافتراضي</button>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-bold">بداية المحتوى من الأعلى (mm): <b id="lblPosTop">48</b></label>
+                    <input type="range" id="posContentTop" min="10" max="120" value="48" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">الهامش الجانبي يمين/يسار (mm): <b id="lblPosSide">12</b></label>
+                    <input type="range" id="posContentSide" min="4" max="35" value="12" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">موضع النص الأول (أعلى/أسفل px): <b id="lblPosText1">0</b></label>
+                    <input type="range" id="posText1Offset" min="-30" max="80" value="0" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">موضع الصور (أعلى/أسفل px): <b id="lblPosPhotos">0</b></label>
+                    <input type="range" id="posPhotosOffset" min="-30" max="100" value="0" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">ارتفاع الصور (px): <b id="lblPhotosHeight">195</b></label>
+                    <input type="range" id="posPhotosHeight" min="110" max="320" value="195" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">موضع النص الثاني (أعلى/أسفل px): <b id="lblPosText2">0</b></label>
+                    <input type="range" id="posText2Offset" min="-30" max="100" value="0" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">موضع التاريخ والرقم من الأسفل (mm): <b id="lblPosFooter">12</b></label>
+                    <input type="range" id="posFooterBottom" min="4" max="60" value="12" oninput="updateFlashLayoutLive()" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold">لون شريط العنوان:</label>
+                    <div class="flex items-center gap-2">
+                      <input type="color" id="flashThemeColorPicker" value="#0284c7" oninput="updateFlashLayoutLive()" class="h-7 w-12 rounded cursor-pointer" />
+                      <label class="inline-flex items-center gap-1 text-[11px] font-bold">
+                        <input type="checkbox" id="flashHideTitleBg" onchange="updateFlashLayoutLive()" /> بدون خلفية للعنوان
+                      </label>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -715,6 +758,50 @@
             <div class="xl:col-span-7 overflow-x-auto pb-4">
               <div id="flashA4LivePreview" class="flash-a4-sheet"></div>
             </div>
+          </div>
+
+          <!-- Dedicated Filterable Archive Section by Date & Period -->
+          <div class="card panel no-print space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">🗂️ أرشيف Flash Inf'EAU المفلتر بالتواريخ والمدة</h3>
+                <p class="text-xs text-slate-500">حدد المدة الزمنية (من تاريخ إلى غاية أو بالشهر) لاستعراض وتعديل أو تصدير أرشيف الفلاش أنفو.</p>
+              </div>
+              <span id="flashArchiveFilteredBadge" class="badge badge-blue">0 نشرية في المدة المحددة</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#f4f9fc] p-3.5 rounded-2xl border border-sky-200">
+              <div>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">فلترة سريعة بالشهر:</label>
+                <select id="flashArchMonth" onchange="applyFlashArchiveMonthPreset()" class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-extrabold">
+                  <option value="">-- كل الأشهر --</option>
+                  <option value="01">01 - جانفي</option><option value="02">02 - فيفري</option><option value="03">03 - مارس</option>
+                  <option value="04">04 - أفريل</option><option value="05">05 - ماي</option><option value="06">06 - جوان</option>
+                  <option value="07">07 - جويلية</option><option value="08">08 - أوت</option><option value="09">09 - سبتمبر</option>
+                  <option value="10">10 - أكتوبر</option><option value="11">11 - نوفمبر</option><option value="12">12 - ديسمبر</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">السنة:</label>
+                <select id="flashArchYear" onchange="applyFlashArchiveMonthPreset()" class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-extrabold">
+                  <option value="2026" selected>2026</option><option value="2025">2025</option><option value="2027">2027</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">من تاريخ:</label>
+                <input type="date" id="flashArchStart" oninput="renderFlashArchiveTable()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">إلى غاية:</label>
+                <input type="date" id="flashArchEnd" oninput="renderFlashArchiveTable()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">بحث في الموضوع أو الرقم:</label>
+                <input type="text" id="flashArchSearch" oninput="renderFlashArchiveTable()" placeholder="رقم أو موضوع..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
+              </div>
+            </div>
+
+            <div id="flashArchiveTableBox" class="overflow-x-auto border border-slate-200 rounded-xl"></div>
           </div>
         </section>
 
@@ -1043,8 +1130,20 @@
       customFields: {},
       customSheets: [],
       sheetDesigns: {},
+      customFlashTemplateBg: '',
       customFlashHeader: '',
       customFlashLogo: '',
+      flashLayout: {
+        contentTop: 48,
+        contentSide: 12,
+        text1Offset: 0,
+        photosOffset: 0,
+        photosHeight: 195,
+        text2Offset: 0,
+        footerBottom: 12,
+        barColor: '#0284c7',
+        hideTitleBg: false
+      },
       cloudEnabled: true,
       firebaseConfigRaw: JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2)
     };
@@ -1449,20 +1548,66 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        if (kind === 'header') adminConfig.customFlashHeader = e.target.result;
+        if (kind === 'template_bg') adminConfig.customFlashTemplateBg = e.target.result;
+        else if (kind === 'header') adminConfig.customFlashHeader = e.target.result;
         else adminConfig.customFlashLogo = e.target.result;
         persistLocalCache();
         renderFlashInfeauPreview();
-        showToast('تم حفظ الشعار المخصص في القالب بنجاح!', 'success');
+        showToast('تم رفع وحفظ الورقة النموذجية بنجاح!', 'success');
       };
       reader.readAsDataURL(file);
     };
 
     window.resetCustomFlashAssets = function () {
+      adminConfig.customFlashTemplateBg = '';
       adminConfig.customFlashHeader = '';
       adminConfig.customFlashLogo = '';
       persistLocalCache();
       renderFlashInfeauPreview();
+      showToast('تمت استعادة التصميم الافتراضي.', 'info');
+    };
+
+    function syncFlashSlidersFromConfig() {
+      const l = adminConfig.flashLayout || {};
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal('posContentTop', l.contentTop ?? 48);
+      setVal('posContentSide', l.contentSide ?? 12);
+      setVal('posText1Offset', l.text1Offset ?? 0);
+      setVal('posPhotosOffset', l.photosOffset ?? 0);
+      setVal('posPhotosHeight', l.photosHeight ?? 195);
+      setVal('posText2Offset', l.text2Offset ?? 0);
+      setVal('posFooterBottom', l.footerBottom ?? 12);
+      setVal('flashThemeColorPicker', l.barColor || '#0284c7');
+      const chk = document.getElementById('flashHideTitleBg');
+      if (chk) chk.checked = Boolean(l.hideTitleBg);
+    }
+
+    window.updateFlashLayoutLive = function () {
+      adminConfig.flashLayout = {
+        contentTop: Number(document.getElementById('posContentTop')?.value || 48),
+        contentSide: Number(document.getElementById('posContentSide')?.value || 12),
+        text1Offset: Number(document.getElementById('posText1Offset')?.value || 0),
+        photosOffset: Number(document.getElementById('posPhotosOffset')?.value || 0),
+        photosHeight: Number(document.getElementById('posPhotosHeight')?.value || 195),
+        text2Offset: Number(document.getElementById('posText2Offset')?.value || 0),
+        footerBottom: Number(document.getElementById('posFooterBottom')?.value || 12),
+        barColor: document.getElementById('flashThemeColorPicker')?.value || '#0284c7',
+        hideTitleBg: Boolean(document.getElementById('flashHideTitleBg')?.checked)
+      };
+      document.getElementById('lblPosTop').textContent = adminConfig.flashLayout.contentTop;
+      document.getElementById('lblPosSide').textContent = adminConfig.flashLayout.contentSide;
+      document.getElementById('lblPosText1').textContent = adminConfig.flashLayout.text1Offset;
+      document.getElementById('lblPosPhotos').textContent = adminConfig.flashLayout.photosOffset;
+      document.getElementById('lblPhotosHeight').textContent = adminConfig.flashLayout.photosHeight;
+      document.getElementById('lblPosText2').textContent = adminConfig.flashLayout.text2Offset;
+      document.getElementById('lblPosFooter').textContent = adminConfig.flashLayout.footerBottom;
+      renderFlashInfeauPreview();
+    };
+
+    window.saveFlashLayoutSettings = function () {
+      updateFlashLayoutLive();
+      persistLocalCache();
+      showToast('تم حفظ إحداثيات وأماكن العناصر على الورقة النموذجية!', 'success');
     };
 
     window.openFlashGeneratorView = function () {
@@ -1478,7 +1623,9 @@
       const dateInput = document.getElementById('flashGenDate');
       if (!dateInput.value) dateInput.value = today;
       document.getElementById('flashGenNumber').value = getNextAnnualFlashNumber(dateInput.value.slice(0, 4));
+      syncFlashSlidersFromConfig();
       renderFlashInfeauPreview();
+      renderFlashArchiveTable();
     };
 
     window.onFlashDateOrNumberChange = function () {
@@ -1514,13 +1661,21 @@
 
     function buildFlashInfeauSheetHtml(forWord = false) {
       const dateIso = document.getElementById('flashGenDate')?.value || getTodayStr();
-      const yr = dateIso.slice(0, 4) || '2026';
       const numFormatted = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
       const arabicDate = formatArabicDateLabel(dateIso);
       const title = (document.getElementById('flashGenTitle')?.value || '').trim() || 'عنوان النشرية الإعلامية للوحدة';
-      const leadText = (document.getElementById('flashGenLeadText')?.value || '').trim() || 'اكتب نص النشرية هنا...';
+      const leadText = (document.getElementById('flashGenLeadText')?.value || '').trim() || 'اكتب النص الأول هنا...';
       const closingText = (document.getElementById('flashGenClosingText')?.value || '').trim();
-      const barColor = document.getElementById('flashThemeColorPicker')?.value || '#0284c7';
+      const l = adminConfig.flashLayout || {};
+      const barColor = l.barColor || '#0284c7';
+      const hasCustomBg = Boolean(adminConfig.customFlashTemplateBg);
+
+      const statusLbl = document.getElementById('flashTemplateStatusLabel');
+      if (statusLbl) {
+        statusLbl.textContent = hasCustomBg
+          ? '✅ الورقة النموذجية المرفوعة مفعّلة كخلفية A4 — اضبط الإحداثيات بالأسفل'
+          : 'ℹ️ يمكنك رفع صورتك النموذجية A4 أو العمل على القالب الأزرق الافتراضي';
+      }
 
       let photosHtml = '';
       if (flashGenPhotosDataUrls.length > 0) {
@@ -1528,37 +1683,48 @@
         for (let i = 0; i < flashGenPhotosDataUrls.length; i += 2) {
           const p1 = flashGenPhotosDataUrls[i], p2 = flashGenPhotosDataUrls[i + 1];
           rows.push(`<tr>
-            <td style="width:${p2 ? '50%' : '100%'};padding:4px;"><img src="${p1}" style="width:100%;max-height:210px;object-fit:cover;border-radius:6px;" /></td>
-            ${p2 ? `<td style="width:50%;padding:4px;"><img src="${p2}" style="width:100%;max-height:210px;object-fit:cover;border-radius:6px;" /></td>` : ''}
+            <td style="width:${p2 ? '50%' : '100%'};padding:4px;"><img src="${p1}" style="width:100%;max-height:${l.photosHeight || 195}px;object-fit:cover;border-radius:6px;" /></td>
+            ${p2 ? `<td style="width:50%;padding:4px;"><img src="${p2}" style="width:100%;max-height:${l.photosHeight || 195}px;object-fit:cover;border-radius:6px;" /></td>` : ''}
           </tr>`);
         }
-        photosHtml = `<table style="width:100%;border-collapse:collapse;margin:10px 0;">${rows.join('')}</table>`;
+        photosHtml = `<table style="width:100%;border-collapse:collapse;margin-top:${10 + (l.photosOffset || 0)}px;margin-bottom:8px;">${rows.join('')}</table>`;
       } else if (!forWord) {
-        photosHtml = `<div style="border:2px dashed #93c5fd;background:#f0f9ff;border-radius:12px;padding:24px;text-align:center;color:#0369a1;margin:12px 0;font-weight:700;">📸 مساحة الصور الميدانية (1 إلى 4 صور)</div>`;
+        photosHtml = `<div style="border:2px dashed #93c5fd;background:rgba(240,249,255,0.85);border-radius:12px;padding:22px;text-align:center;color:#0369a1;margin-top:${12 + (l.photosOffset || 0)}px;font-weight:700;">📸 مكان الصور الميدانية (1 إلى 4 صور)</div>`;
       }
 
+      const bgStyle = hasCustomBg
+        ? `background-image:url('${adminConfig.customFlashTemplateBg}');background-size:100% 100%;background-repeat:no-repeat;`
+        : `background:#ffffff;`;
+
+      const titleStyle = l.hideTitleBg
+        ? `color:${barColor};text-align:center;padding:6px 12px;font-size:19px;font-weight:800;margin-bottom:10px;`
+        : `background:${barColor};color:#ffffff;text-align:center;padding:10px 16px;border-radius:6px;font-size:18px;font-weight:800;margin-bottom:12px;`;
+
       return `
-        <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;background:#fff;display:flex;flex-direction:column;justify-content:space-between;min-height:1040px;">
+        <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;${bgStyle}display:flex;flex-direction:column;justify-content:space-between;min-height:1060px;position:relative;">
           <div>
-            <img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:175px;object-fit:cover;display:block;" />
-            <div style="padding:12px 30px;">
-              <div style="background:${barColor};color:#fff;text-align:center;padding:10px 16px;border-radius:6px;font-size:18px;font-weight:800;margin-bottom:14px;">${escapeHtml(title)}</div>
-              <p style="font-size:14.5px;line-height:1.85;text-align:justify;font-weight:600;">${escapeHtml(leadText).replace(/\n/g, '<br/>')}</p>
+            ${!hasCustomBg ? `<img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:175px;object-fit:cover;display:block;" />` : ''}
+            <div style="padding-top:${hasCustomBg ? (l.contentTop || 48) + 'mm' : '12px'};padding-left:${l.contentSide || 12}mm;padding-right:${l.contentSide || 12}mm;">
+              <div style="${titleStyle}">${escapeHtml(title)}</div>
+              <p style="font-size:14.5px;line-height:1.85;text-align:justify;font-weight:700;color:#0f172a;margin-top:${l.text1Offset || 0}px;">
+                ${escapeHtml(leadText).replace(/\n/g, '<br/>')}
+              </p>
               ${photosHtml}
-              ${closingText ? `<p style="font-size:14.5px;line-height:1.85;text-align:justify;font-weight:600;margin-top:10px;">${escapeHtml(closingText).replace(/\n/g, '<br/>')}</p>` : ''}
+              ${closingText ? `<p style="font-size:14.5px;line-height:1.85;text-align:justify;font-weight:700;color:#0f172a;margin-top:${10 + (l.text2Offset || 0)}px;">${escapeHtml(closingText).replace(/\n/g, '<br/>')}</p>` : ''}
             </div>
           </div>
-          <div style="padding:12px 30px 20px;border-top:2px solid ${barColor};margin-top:16px;">
+
+          <div style="padding:10px ${l.contentSide || 12}mm ${l.footerBottom || 12}mm;${!hasCustomBg ? `border-top:2px solid ${barColor};` : ''}margin-top:14px;">
             <table style="width:100%;direction:rtl;">
               <tr>
                 <td style="text-align:right;vertical-align:middle;">
-                  <table><tr>
+                  ${!hasCustomBg ? `<table><tr>
                     <td style="padding-left:10px;"><img src="${getDefaultAdeLogoUri()}" style="width:50px;height:58px;" /></td>
                     <td style="font-size:14px;font-weight:800;color:${barColor};">الجزائرية للمياه<br/>وحدة برج بوعريريج</td>
-                  </tr></table>
+                  </tr></table>` : ''}
                 </td>
                 <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:${barColor};">
-                  ${escapeHtml(arabicDate)}<br/>الرقـــــم : ${numFormatted} / ${yr}
+                  ${escapeHtml(arabicDate)}<br/>الرقـــــم : ${numFormatted}
                 </td>
               </tr>
             </table>
@@ -1568,16 +1734,15 @@
     }
 
     window.renderFlashInfeauPreview = function () {
-      const dateIso = document.getElementById('flashGenDate')?.value || getTodayStr();
       const numFormatted = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
-      document.getElementById('flashAutoNumBadge').textContent = `الرقم التلقائي: ${numFormatted} / ${dateIso.slice(0, 4)}`;
+      document.getElementById('flashAutoNumBadge').textContent = `الرقم التلقائي: ${numFormatted}`;
       document.getElementById('flashA4LivePreview').innerHTML = buildFlashInfeauSheetHtml(false);
     };
 
     window.saveFlashInfeauToPlatform = function () {
       const dateIso = document.getElementById('flashGenDate')?.value || getTodayStr();
       const yr = dateIso.slice(0, 4);
-      const numStr = `N° ${String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0')}/${yr}`;
+      const numOnly = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
       const title = (document.getElementById('flashGenTitle')?.value || '').trim();
       if (!title) { showToast('يرجى كتابة عنوان النشرية أولاً.', 'warning'); return; }
 
@@ -1586,16 +1751,17 @@
         sheetId: 'flache_infeau',
         data: {
           unite: 'ADE BORDJ BOU ARRERIDJ',
-          intitule: `Flash InF'Eau ${numStr}`,
+          intitule: `Flash InF'Eau ${numOnly}`,
           theme: title,
           date: dateIso,
-          numero: numStr,
+          numero: numOnly,
           observation: (document.getElementById('flashGenLeadText')?.value || '').slice(0, 120)
         }
       });
       document.getElementById('flashGenNumber').value = getNextAnnualFlashNumber(yr);
       renderFlashInfeauPreview();
-      showToast(`تم حفظ النشرية (${numStr}) في جدول Flache InF'Eau!`, 'success');
+      renderFlashArchiveTable();
+      showToast(`تم حفظ النشرية رقم (${numOnly}) في جدول والأرشيف بنجاح!`, 'success');
     };
 
     window.downloadFlashInfeauWordDoc = function () {
@@ -1618,10 +1784,88 @@
       w.document.close();
     };
 
+    window.applyFlashArchiveMonthPreset = function () {
+      const m = document.getElementById('flashArchMonth')?.value;
+      const y = document.getElementById('flashArchYear')?.value || '2026';
+      if (!m) {
+        document.getElementById('flashArchStart').value = '';
+        document.getElementById('flashArchEnd').value = '';
+      } else {
+        const lastDay = new Date(Number(y), Number(m), 0).getDate();
+        document.getElementById('flashArchStart').value = `${y}-${m}-01`;
+        document.getElementById('flashArchEnd').value = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+      }
+      renderFlashArchiveTable();
+    };
+
+    window.renderFlashArchiveTable = function () {
+      const box = document.getElementById('flashArchiveTableBox');
+      if (!box) return;
+      const start = document.getElementById('flashArchStart')?.value || '';
+      const end = document.getElementById('flashArchEnd')?.value || '';
+      const kw = (document.getElementById('flashArchSearch')?.value || '').trim().toLowerCase();
+
+      const list = records
+        .filter((r) => r.sheetId === 'flache_infeau')
+        .filter((r) => {
+          const d = r.data?.date || '';
+          if (start && d < start) return false;
+          if (end && d > end) return false;
+          if (kw && !`${r.data?.numero} ${r.data?.theme} ${r.data?.intitule}`.toLowerCase().includes(kw)) return false;
+          return true;
+        })
+        .sort((a, b) => (a.data?.date || '').localeCompare(b.data?.date || ''));
+
+      const badge = document.getElementById('flashArchiveFilteredBadge');
+      if (badge) badge.textContent = `${list.length} نشرية في المدة المحددة`;
+
+      box.innerHTML = `
+        <table class="excel-grid text-xs" dir="rtl">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2.5 text-center w-24">الرقم</th>
+              <th class="p-2.5 text-center w-32">التاريخ</th>
+              <th class="p-2.5 text-right">موضوع النشرية (Thème)</th>
+              <th class="p-2.5 text-right">ملاحظات / مصدر</th>
+              <th class="p-2.5 text-center w-28">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? `<tr><td colspan="5" class="p-6 text-center text-slate-500 font-bold">لا توجد نشريات Flash Inf'EAU في المدة المحددة.</td></tr>` : list.map((r) => `
+              <tr class="hover:bg-sky-50/50">
+                <td class="p-2 text-center font-extrabold text-[#0b6ea1]">${escapeHtml(String(r.data?.numero || '').replace(/\/\d{4}/, ''))}</td>
+                <td class="p-2 text-center font-bold" dir="ltr">${escapeHtml(r.data?.date || '')}</td>
+                <td class="p-2 font-bold">${escapeHtml(r.data?.theme || r.data?.intitule || '')}</td>
+                <td class="p-2 text-slate-600">${escapeHtml(r.data?.observation || '')}</td>
+                <td class="p-2 text-center whitespace-nowrap">
+                  <button type="button" onclick="loadArchiveFlashIntoEditor('${r.id}')" title="فتح في المحرر" class="px-2 py-1 bg-sky-100 text-[#0b6ea1] rounded font-bold">تحرير</button>
+                  <button type="button" onclick="confirmDeleteRecord('${r.id}'); setTimeout(renderFlashArchiveTable, 400);" title="حذف" class="px-2 py-1 bg-rose-100 text-rose-700 rounded font-bold">حذف</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    };
+
+    window.loadArchiveFlashIntoEditor = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      document.getElementById('flashGenDate').value = rec.data?.date || getTodayStr();
+      const numMatch = String(rec.data?.numero || '1').match(/(\d+)/);
+      document.getElementById('flashGenNumber').value = numMatch ? parseInt(numMatch[1], 10) : 1;
+      document.getElementById('flashGenTitle').value = rec.data?.theme || '';
+      document.getElementById('flashGenLeadText').value = rec.data?.observation || '';
+      renderFlashInfeauPreview();
+      document.getElementById('flashGeneratorView').scrollIntoView({ behavior: 'smooth' });
+      showToast('تم تحميل النشرية في المحرر.', 'info');
+    };
+
     window.importFlashArchiveWordFiles = async function (event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
-      const anchorDate = getActiveMonthAnchorDate();
+      const archStart = document.getElementById('flashArchStart')?.value;
+      const anchorDate = archStart || getActiveMonthAnchorDate();
       let importedCount = 0;
 
       for (const file of files) {
@@ -1649,10 +1893,10 @@
             sheetId: 'flache_infeau',
             data: {
               unite: 'ADE BORDJ BOU ARRERIDJ',
-              intitule: `Flash InF'Eau N° ${extractedNum}/${yr}`,
+              intitule: `Flash InF'Eau ${extractedNum}`,
               theme: cleanLines[0] || fileName,
               date: extractedDate,
-              numero: `N° ${extractedNum}/${yr}`,
+              numero: extractedNum,
               observation: `مستورد من الأرشيف (${file.name})`
             }
           });
@@ -1660,6 +1904,7 @@
         } catch (_) {}
       }
       event.target.value = '';
+      renderFlashArchiveTable();
       if (importedCount > 0) showToast(`تم استيراد وترتيب ${importedCount} ملف من أرشيف Flash Inf'EAU بنجاح!`, 'success');
     };
 
@@ -2252,43 +2497,59 @@
     };
 
     window.saveInlineMonthExcelRows = function () {
+      if (!activeSheetId) return;
       const fields = getSheetFieldDefinitions(activeSheetId);
       const anchorDate = getActiveMonthAnchorDate();
+      let savedCount = 0;
       inlineMonthMatrix.forEach((rowObj, idx) => {
-        if (!rowObj.cells.some((val, cIdx) => fields[cIdx]?.key !== 'date' && String(val || '').trim() !== '')) return;
-        const obj = {};
+        const hasVal = rowObj.cells.some((val, cIdx) => fields[cIdx]?.key !== 'date' && String(val || '').trim() !== '');
+        if (!hasVal) return;
+        const dataObj = {};
         fields.forEach((f, cIdx) => {
           const raw = String(rowObj.cells[cIdx] ?? '').trim();
-          obj[f.key] = f.key === 'date' ? (raw || anchorDate) : (f.type === 'number' ? (Number(raw) || 0) : raw);
+          if (f.key === 'date') dataObj.date = raw || anchorDate;
+          else if (f.type === 'number') dataObj[f.key] = Number(raw) || 0;
+          else dataObj[f.key] = raw;
         });
-        saveRecordToStore({ id: rowObj.id || `m_${Date.now()}_${idx}`, sheetId: activeSheetId, data: obj });
+        saveRecordToStore({
+          id: rowObj.id || `m_excel_${Date.now()}_${idx}`,
+          sheetId: activeSheetId,
+          data: dataObj,
+          updatedAt: Date.now()
+        });
+        savedCount++;
       });
       isMonthlyInlineExcelActive = false;
-      document.getElementById('monthlyInlineExcelBox').classList.add('hidden');
-      document.getElementById('officialTableContainer').classList.remove('hidden');
+      document.getElementById('monthlyInlineExcelBox')?.classList.add('hidden');
+      document.getElementById('officialTableContainer')?.classList.remove('hidden');
       refreshAllViews();
-      showToast('تم حفظ بيانات الشهر بنجاح!', 'success');
-    };
-
-    window.exportSingleSheetWithChosenFormat = function () {
-      const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
-      const table = document.querySelector('#officialTableContainer table');
-      if (!table || typeof XLSX === 'undefined') return;
-      const wb = XLSX.utils.table_to_book(table, { sheet: activeSheetId.slice(0, 31) });
-      XLSX.writeFile(wb, `ADE_BBA_${activeSheetId}_${getTodayStr()}.${fmt}`, { bookType: fmt });
-      showToast(`تم التصدير بصيغة (.${fmt})!`, 'success');
+      showToast(`تم حفظ ${savedCount} سجل بنجاح!`, 'success');
     };
 
     window.exportFullWorkbookWithFormat = function () {
-      const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
       if (typeof XLSX === 'undefined') return;
+      const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
       const wb = XLSX.utils.book_new();
       getAllSheetsMeta().forEach((s) => {
-        const rows = records.filter((r) => r.sheetId === s.id).map((r) => r.data);
+        const rows = s.id === 'bilan_trimest'
+          ? records.filter((r) => r.sheetId === 'bilan_cato').map((r) => r.data)
+          : records.filter((r) => r.sheetId === s.id).map((r) => r.data);
         const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Néant' }]);
         XLSX.utils.book_append_sheet(wb, ws, s.excelName.slice(0, 31));
       });
       XLSX.writeFile(wb, `الحصيلة_الكاملة_ADE_BBA_${getTodayStr()}.${fmt}`, { bookType: fmt });
+      showToast(`تم التصدير بصيغة .${fmt} بنجاح!`, 'success');
+    };
+
+    window.exportSingleSheetWithChosenFormat = function () {
+      if (!activeSheetId || typeof XLSX === 'undefined') return;
+      const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
+      const meta = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      const table = document.querySelector('#officialTableContainer table');
+      if (!table) return;
+      const wb = XLSX.utils.table_to_book(table, { sheet: (meta?.excelName || activeSheetId).slice(0, 31) });
+      XLSX.writeFile(wb, `ADE_BBA_${activeSheetId}_${getTodayStr()}.${fmt}`, { bookType: fmt });
+      showToast(`تم تصدير الجدول بصيغة .${fmt} بنجاح!`, 'success');
     };
 
     window.importWorkbookXLSX = function (event) {
@@ -2296,35 +2557,64 @@
       if (!file || typeof XLSX === 'undefined') return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        wb.SheetNames.forEach((name) => {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
-          rows.forEach((row) => {
-            if (row.date) saveRecordToStore({ id: `imp_${Date.now()}_${Math.random()}`, sheetId: 'bilan_cato', data: row });
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          let count = 0;
+          wb.SheetNames.forEach((name) => {
+            const lower = name.toLowerCase();
+            let targetId = null;
+            if (lower.includes('cato')) targetId = 'bilan_cato';
+            else if (lower.includes('radio')) targetId = 'radio_tv';
+            else if (lower.includes('veille')) targetId = 'veille_presse';
+            else if (lower.includes('facebook')) targetId = 'facebook';
+            else if (lower.includes('flache') || lower.includes('flash')) targetId = 'flache_infeau';
+            else if (lower.includes('comm')) targetId = 'comm_presse';
+            else if (lower.includes('assoc')) targetId = 'associations';
+            else if (lower.includes('youtube')) targetId = 'youtube';
+            if (!targetId) return;
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+            rows.forEach((row) => {
+              if (row.date) {
+                saveRecordToStore({ id: `imp_${Date.now()}_${count}`, sheetId: targetId, data: row });
+                count++;
+              }
+            });
           });
-        });
-        showToast('تم استيراد البيانات من Excel.', 'success');
+          showToast(`تم استيراد ${count} سجل بنجاح.`, 'success');
+        } catch (_) {
+          showToast('تعذر قراءة ملف Excel.', 'error');
+        }
       };
       reader.readAsArrayBuffer(file);
+      event.target.value = '';
     };
 
-    // ==================== ADMIN CONTROL ROOM & MODEL DESIGNER ====================
     window.openControlRoom = function () {
       const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
       const opts = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
-      document.getElementById('designerSheetSelect').innerHTML = opts;
-      document.getElementById('adminTargetSheetSelect').innerHTML = opts;
-      document.getElementById('firebaseConfigInput').value = adminConfig.firebaseConfigRaw;
+      const dSel = document.getElementById('designerSheetSelect');
+      const aSel = document.getElementById('adminTargetSheetSelect');
+      if (dSel) dSel.innerHTML = opts;
+      if (aSel) aSel.innerHTML = opts;
+      const fbInp = document.getElementById('firebaseConfigInput');
+      if (fbInp) fbInp.value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
       loadSheetDesignerConfig();
+      renderAdminSheetFieldsList();
       renderUsersApprovalTable();
-      document.getElementById('controlRoomModal').classList.remove('hidden');
+      switchControlTab('schema');
+      document.getElementById('controlRoomModal')?.classList.remove('hidden');
     };
 
-    window.closeControlRoom = function () { document.getElementById('controlRoomModal').classList.add('hidden'); };
+    window.closeControlRoom = function () {
+      document.getElementById('controlRoomModal')?.classList.add('hidden');
+    };
 
     window.switchControlTab = function (tab) {
       ['schema', 'users', 'cloud'].forEach((t) => {
-        document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.toggle('hidden', t !== tab);
+        const el = document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (el) el.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (btn) btn.className = t === tab ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
       });
     };
 
@@ -2336,12 +2626,11 @@
       document.getElementById('designerHeaderTextColor').value = design.headerText || '#ffffff';
       document.getElementById('designerFontSize').value = design.fontSize || '12';
       document.getElementById('designerDir').value = design.dir || 'ltr';
-
       const fields = getSheetFieldDefinitions(sheetId);
       document.getElementById('designerColumnsEditorList').innerHTML = fields.map((f) => `
-        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded border text-xs">
-          <span class="font-mono text-slate-400 w-24">${escapeHtml(f.key)}</span>
-          <input type="text" data-col-key="${escapeHtml(f.key)}" value="${escapeHtml(design.colLabels?.[f.key] || f.label)}" class="designer-col-input flex-1 border rounded px-2 py-1 font-bold" />
+        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded border text-xs">
+          <span class="font-mono text-slate-400">${escapeHtml(f.key)}</span>
+          <input type="text" data-col-key="${escapeHtml(f.key)}" value="${escapeHtml(getColDisplayLabel(sheetId, f.key, f.label))}" class="designer-col-input flex-1 rounded border px-2 py-1 font-bold" />
         </div>
       `).join('');
     };
@@ -2351,9 +2640,9 @@
       if (!sheetId) return;
       const colLabels = {};
       document.querySelectorAll('.designer-col-input').forEach((inp) => {
-        colLabels[inp.getAttribute('data-col-key')] = inp.value.trim();
+        colLabels[inp.dataset.colKey] = inp.value.trim();
       });
-      if (!adminConfig.sheetDesigns) adminConfig.sheetDesigns = {};
+      adminConfig.sheetDesigns = adminConfig.sheetDesigns || {};
       adminConfig.sheetDesigns[sheetId] = {
         headerBg: document.getElementById('designerHeaderBgColor').value,
         headerText: document.getElementById('designerHeaderTextColor').value,
@@ -2362,51 +2651,90 @@
         colLabels
       };
       persistLocalCache();
-      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
-      showToast('تم اعتماد التصميم كقالب رسمي للورقة!', 'success');
+      if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تم اعتماد التصميم الرسمي للجدول بنجاح!', 'success');
     };
 
     window.resetSheetDesignerDefaults = function () {
       const sheetId = document.getElementById('designerSheetSelect')?.value;
-      if (sheetId && adminConfig.sheetDesigns) delete adminConfig.sheetDesigns[sheetId];
+      if (!sheetId || !adminConfig.sheetDesigns) return;
+      delete adminConfig.sheetDesigns[sheetId];
       persistLocalCache();
       loadSheetDesignerConfig();
       if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تمت استعادة التصميم الافتراضي.', 'info');
     };
 
     window.downloadModelTemplateXLSX = function () {
+      if (typeof XLSX === 'undefined') return;
       const sheetId = document.getElementById('designerSheetSelect')?.value;
-      if (!sheetId || typeof XLSX === 'undefined') return;
-      const headers = getSheetFieldDefinitions(sheetId).map((f) => getColDisplayLabel(sheetId, f.key, f.label));
-      const ws = XLSX.utils.aoa_to_sheet([headers]);
+      const fields = getSheetFieldDefinitions(sheetId);
+      const headers = fields.map((f) => getColDisplayLabel(sheetId, f.key, f.label));
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, sheetId.slice(0, 31));
-      XLSX.writeFile(wb, `Modele_${sheetId}.xlsx`);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers]), 'Template');
+      XLSX.writeFile(wb, `Template_${sheetId}_${getTodayStr()}.xlsx`);
     };
 
-    window.renderAdminSheetFieldsList = function () {};
+    window.renderAdminSheetFieldsList = function () {
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const list = adminConfig.customFields?.[sheetId] || [];
+      const box = document.getElementById('adminCustomFieldsList');
+      if (!box) return;
+      box.innerHTML = list.map((f, idx) => `
+        <div class="flex justify-between bg-white px-3 py-1 rounded border">
+          <span>${escapeHtml(f.label)}</span>
+          <button type="button" onclick="adminConfig.customFields['${sheetId}'].splice(${idx},1);persistLocalCache();renderAdminSheetFieldsList();" class="text-rose-600 font-bold">حذف</button>
+        </div>
+      `).join('');
+    };
+
     window.addCustomFieldToSheet = function () {
-      const sheetId = document.getElementById('adminTargetSheetSelect').value;
-      const label = document.getElementById('newFieldLabel').value.trim();
-      const type = document.getElementById('newFieldType').value;
-      if (!label) return;
-      if (!adminConfig.customFields[sheetId]) adminConfig.customFields[sheetId] = [];
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const label = document.getElementById('newFieldLabel')?.value.trim();
+      const type = document.getElementById('newFieldType')?.value || 'text';
+      if (!sheetId || !label) return;
+      adminConfig.customFields = adminConfig.customFields || {};
+      adminConfig.customFields[sheetId] = adminConfig.customFields[sheetId] || [];
       adminConfig.customFields[sheetId].push({ key: `custom_${Date.now()}`, label, type });
       persistLocalCache();
       document.getElementById('newFieldLabel').value = '';
-      showToast('تمت إضافة العمود الجديد.', 'success');
+      renderAdminSheetFieldsList();
+      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
+      showToast('تمت إضافة العمود بنجاح.', 'success');
     };
 
-    // ==================== WORD BILAN EDITOR (.DOC) ====================
+    // ==================== WORD BILAN EDITOR (.DOC) — FULL 6 AXES ====================
     function formatArabicDateLabel(isoDate) {
       if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '';
       const [y, m, d] = isoDate.split('-');
       return `${d} ${MONTHS_AR_NAMES[m] || m} ${y}`;
     }
 
+    function padTwoDigits(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function getMonthsSequenceInRange(startIso, endIso) {
+      const start = startIso || '2026-01-01';
+      const end = endIso || '2026-06-30';
+      const [sy, sm] = start.split('-').map(Number);
+      const [ey, em] = end.split('-').map(Number);
+      const list = [];
+      let y = sy, m = sm, guard = 0;
+      while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+        const mm = String(m).padStart(2, '0');
+        list.push({ ym: `${y}-${mm}`, label: `${MONTHS_AR_NAMES[mm]} ${y}` });
+        m++;
+        if (m > 12) { m = 1; y++; }
+        guard++;
+      }
+      return list;
+    }
+
     window.openWordBilanModal = function () {
-      document.getElementById('wordStartDate').value = globalStartDate || '2026-01-01';
-      document.getElementById('wordEndDate').value = globalEndDate || '2026-06-30';
+      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = globalStartDate || `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = globalEndDate || `${yr}-06-30`;
       document.getElementById('wordFbTotalFollowers').value = adminConfig.fbTotalFollowers || 16631;
       renderWordBilanPreview();
       document.getElementById('wordBilanModal').classList.remove('hidden');
@@ -2414,8 +2742,9 @@
 
     window.closeWordBilanModal = function () { document.getElementById('wordBilanModal').classList.add('hidden'); };
     window.setWordDefaultFirstSemester = function () {
-      document.getElementById('wordStartDate').value = '2026-01-01';
-      document.getElementById('wordEndDate').value = '2026-06-30';
+      const yr = (document.getElementById('wordStartDate').value || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = `${yr}-06-30`;
       renderWordBilanPreview();
     };
 
@@ -2427,28 +2756,154 @@
     window.renderWordBilanPreview = function () {
       const start = document.getElementById('wordStartDate')?.value || '2026-01-01';
       const end = document.getElementById('wordEndDate')?.value || '2026-06-30';
-      const inRange = (id) => records.filter((r) => r.sheetId === id && (r.data?.date || '') >= start && (r.data?.date || '') <= end);
-      const comm = inRange('comm_presse'), presse = inRange('veille_presse'), flash = inRange('flache_infeau');
-      const rtv = inRange('radio_tv'), fb = inRange('facebook'), yt = inRange('youtube'), cato = inRange('bilan_cato');
+      const fbTotalFollowers = Number(document.getElementById('wordFbTotalFollowers')?.value || adminConfig.fbTotalFollowers || 16631);
+      adminConfig.fbTotalFollowers = fbTotalFollowers;
+      persistLocalCache();
+
+      const inRange = (sheetId) =>
+        records
+          .filter((r) => r.sheetId === sheetId)
+          .filter((r) => {
+            const d = r.data?.date || '';
+            if (start && d < start) return false;
+            if (end && d > end) return false;
+            return true;
+          })
+          .sort((a, b) => (a.data?.date || '').localeCompare(b.data?.date || ''));
+
+      const monthsSeq = getMonthsSequenceInRange(start, end);
+      const commList = inRange('comm_presse');
+      const presseList = inRange('veille_presse');
+      const posPresse = presseList.filter((r) => (r.data?.tonalite || '').toUpperCase() === 'POSITIF');
+      const negPresse = presseList.filter((r) => (r.data?.tonalite || '').toUpperCase() === 'NEGATIF');
+
+      const posPresseByMonthHtml = monthsSeq.map((m) => {
+        const items = posPresse.filter((r) => (r.data?.date || '').startsWith(m.ym));
+        const body = items.length
+          ? items.map((r) => `<p style="margin:2px 0;">${escapeHtml(r.data.organisme || '')} : ${escapeHtml(r.data.titre_page || '')}</p>`).join('')
+          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
+      }).join('');
+
+      const negPresseHtml = negPresse.length
+        ? `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">عناوين المقالات الصحفية السلبية:</p>` +
+          negPresse.map((r) => `<p style="margin:2px 0;">${escapeHtml(r.data.organisme || '')} : ${escapeHtml(r.data.titre_page || '')}</p>`).join('')
+        : '';
+
+      const flashList = inRange('flache_infeau');
+      const flashByMonthHtml = monthsSeq.map((m) => {
+        const items = flashList.filter((r) => (r.data?.date || '').startsWith(m.ym));
+        const body = items.length
+          ? items.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.theme || r.data.intitule || '')}</p>`).join('')
+          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
+      }).join('');
+
+      const radioTvList = inRange('radio_tv');
+      const radioItems = radioTvList.filter((r) => (r.data?.chaine || '').toUpperCase().includes('RADIO'));
+      const tvItems = radioTvList.filter((r) => !(r.data?.chaine || '').toUpperCase().includes('RADIO'));
+      const radioTotalPassages = radioItems.reduce((s, r) => s + Number(r.data?.passages || 1), 0);
+      const tvTotalPassages = tvItems.reduce((s, r) => s + Number(r.data?.passages || 1), 0);
+
+      const radioTitlesHtml = radioItems.length
+        ? radioItems.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.emission || '')}</p>`).join('')
+        : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+
+      const tvByMonthHtml = monthsSeq.map((m) => {
+        const items = tvItems.filter((r) => (r.data?.date || '').startsWith(m.ym));
+        const body = items.length
+          ? items.map((r) => `<p style="margin:2px 0;">تغطية قناة ${escapeHtml(r.data.chaine || '')} : ${escapeHtml(r.data.emission || '')}</p>`).join('')
+          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
+      }).join('');
+
+      const fbList = inRange('facebook');
+      const fbTitlesHtml = fbList.length
+        ? fbList.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.type_pub || '')}</p>`).join('')
+        : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+
+      const ytList = inRange('youtube');
+      const ytByMonthHtml = monthsSeq.map((m) => {
+        const items = ytList.filter((r) => (r.data?.date || '').startsWith(m.ym));
+        const body = items.length
+          ? items.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.reportage || '')}</p>`).join('')
+          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
+        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
+      }).join('');
+
+      const catoList = inRange('bilan_cato');
+      const sumCato = (k) => catoList.reduce((s, r) => s + Number(r.data?.[k] || 0), 0);
+      const manque = sumCato('reg_manque');
+      const fuite = sumCato('reg_fuite');
+      const qualite = sumCato('reg_qualite');
+      const absFact = sumCato('reg_abs_fact');
+      const diversTech = sumCato('reg_divers_tech');
+      const diversComm = sumCato('reg_divers_comm') + sumCato('reg_surfact') + sumCato('reg_index');
+      const totalReg = manque + fuite + qualite + absFact + diversTech + diversComm;
+      const totalTrt =
+        sumCato('trt_manque') + sumCato('trt_fuite') + sumCato('trt_qualite') +
+        sumCato('trt_abs_fact') + sumCato('trt_divers_tech') + sumCato('trt_divers_comm') +
+        sumCato('trt_surfact') + sumCato('trt_index');
+
+      const endLabel = formatArabicDateLabel(end);
+      const startLabel = formatArabicDateLabel(start);
 
       document.getElementById('wordBilanPreviewBox').innerHTML = `
-        <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;text-align:right;line-height:1.9;">
-          <h2 style="text-align:center;font-weight:800;">الجزائرية للمياه — وحدة برج بوعريريج</h2>
-          <p style="text-align:center;font-weight:700;">حصيلة نشاطات خلية الاتصال من ${formatArabicDateLabel(start)} إلى غاية ${formatArabicDateLabel(end)}</p>
-          <hr/>
-          <h3>المحور الأول (الصحافة والبيانات):</h3>
-          <p>عدد البيانات الصحفية: ${comm.length} | المقالات الصحفية: ${presse.length}</p>
-          <h3>المحور الثاني (Flash Inf'EAU):</h3>
-          <p>عدد النشريات المنجزة: ${flash.length}</p>
-          ${flash.map((f) => `<p>- ${escapeHtml(f.data.theme || '')}</p>`).join('')}
-          <h3>المحور الثالث (الإذاعة والتلفزيون):</h3>
-          <p>عدد التدخلات: ${rtv.length}</p>
-          <h3>المحور الرابع (فيسبوك):</h3>
-          <p>عدد المنشورات: ${fb.length} | المتابعون: ${document.getElementById('wordFbTotalFollowers').value}</p>
-          <h3>المحور الخامس (يوتيوب):</h3>
-          <p>عدد الروبورتاجات: ${yt.length}</p>
-          <h3>المحور السادس (مركز الاستقبال الهاتفي CATO 1593):</h3>
-          <p>عدد التسجيلات: ${cato.length}</p>
+        <div style="font-family:'Cairo','Traditional Arabic','Arial',sans-serif;direction:rtl;text-align:right;line-height:1.85;color:#0f172a;">
+          <div style="text-align:center;margin-bottom:18px;border-bottom:2px solid #0f172a;padding-bottom:10px;">
+            <p style="font-size:17px;font-weight:800;margin:0;">الجزائرية للمياه وحدة برج بوعريريج</p>
+            <p style="font-size:15px;font-weight:700;margin:4px 0;">فيما يخص حصيلة نشاطات خلية الاتصال</p>
+            <p style="font-size:14px;font-weight:700;color:#0b6ea1;margin:0;">للفترة الممتدة من ${startLabel} إلى غاية ${endLabel}</p>
+          </div>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:14px 0 8px;">المحور الأول:</h3>
+          <p style="margin:3px 0;font-weight:700;">عدد البيانات الصحفية: ${padTwoDigits(commList.length)}</p>
+          <p style="margin:3px 0;font-weight:700;">المقالات الصحفية: ${padTwoDigits(presseList.length)}</p>
+          <p style="margin:3px 0;font-weight:700;">عدد المقالات الصحفية السلبية: ${padTwoDigits(negPresse.length)}</p>
+          <p style="margin:3px 0;font-weight:700;">المقالات الصحفية الإيجابية: ${padTwoDigits(posPresse.length)}</p>
+          <p style="margin:8px 0 4px;font-weight:800;">عناوين المقالات الصحفية الإيجابية:</p>
+          <div style="padding-right:12px;">${posPresseByMonthHtml}${negPresseHtml}</div>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الثاني:</h3>
+          <p style="margin:3px 0;font-weight:700;">عدد الفلاش أنفو المنجز إلى غاية: ${endLabel}</p>
+          <p style="margin:3px 0;font-weight:800;">العدد الإجمالي: ${padTwoDigits(flashList.length)}</p>
+          <p style="margin:8px 0 4px;font-weight:800;">عناوين المواضيع المتناولة:</p>
+          <div style="padding-right:12px;">${flashByMonthHtml}</div>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الثالث:</h3>
+          <p style="margin:3px 0;font-weight:800;">عدد المشاركات في الحصص الإذاعية إلى غاية ${endLabel} : ${padTwoDigits(radioTotalPassages)}</p>
+          <p style="margin:6px 0 4px;font-weight:700;">عناوين الحصص الإذاعية:</p>
+          <div style="padding-right:12px;">${radioTitlesHtml}</div>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الرابع:</h3>
+          <p style="margin:3px 0;font-weight:700;">فيما يخص المنشورات على صفحة الوحدة إلى غاية ${endLabel}</p>
+          <p style="margin:3px 0;font-weight:800;">عدد المنشورات على صفحة الوحدة خلال المدة المحددة : ${fbList.length}</p>
+          <p style="margin:6px 0 4px;font-weight:700;">العناوين:</p>
+          <div style="padding-right:12px;">${fbTitlesHtml}</div>
+          <p style="margin:8px 0 3px;font-weight:800;">عدد المشتركين أو المتابعين للصفحة إلى غاية ${endLabel} : ${fbTotalFollowers} متابع</p>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الخامس:</h3>
+          <p style="margin:3px 0;font-weight:800;">التقارير المصورة المنجزة REPORTAGES : ${padTwoDigits(ytList.length)}</p>
+          <p style="margin:3px 0;font-weight:700;">عدد التقارير المصورة المنجزة إلى غاية ${endLabel} من طرف خلية الاتصال : ${padTwoDigits(ytList.length)} روبورتاج</p>
+          <div style="padding-right:12px;">${ytByMonthHtml}</div>
+          <p style="margin:12px 0 4px;font-weight:800;">عدد التقارير المنجزة من طرف القنوات التلفزيونية ${padTwoDigits(tvTotalPassages)} إلى غاية ${endLabel}</p>
+          <p style="margin:4px 0;font-weight:700;">العناوين:</p>
+          <div style="padding-right:12px;">${tvByMonthHtml}</div>
+
+          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور السادس:</h3>
+          <p style="margin:3px 0;font-weight:800;">مركز الاستقبال الهاتفي العملياتي إلى غاية ${endLabel}</p>
+          <p style="margin:3px 0;">الانشغالات عن طريق الرقم الأخضر 1593 الخاص بمركز المكالمات الهاتفية فقط فهو كالتالي :</p>
+          <p style="margin:4px 0;font-weight:800;">عدد المكالمات الهاتفية المستلمة إلى غاية ${endLabel} هو : ${totalReg}</p>
+          <p style="margin:4px 0;font-weight:700;">عدد المكالمات التي تخص :</p>
+          <div style="padding-right:16px;">
+            <p style="margin:2px 0;">انقطاع المياه : ${manque}</p>
+            <p style="margin:2px 0;">التسربات : ${fuite}</p>
+            <p style="margin:2px 0;">النوعية : ${qualite}</p>
+            <p style="margin:2px 0;">غياب الفاتورة : ${absFact > 0 ? absFact : '/'}</p>
+            <p style="margin:2px 0;">شكاوى مختلفة : ${diversTech}</p>
+            <p style="margin:2px 0;">برنامج التوزيع وانشغالات تجارية : ${diversComm}</p>
+          </div>
+          <p style="margin:6px 0;font-weight:800;color:#047857;">عدد المكالمات والشكاوى المعالجة : ${totalTrt}</p>
         </div>
       `;
     };
