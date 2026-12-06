@@ -2122,6 +2122,57 @@
       container.innerHTML = `<table class="excel-grid text-xs" dir="ltr"><thead><tr class="bg-[#108bca] text-white font-extrabold"><th class="p-2">Période</th><th class="p-2">Enregistré</th><th class="p-2">Traité</th><th class="p-2">Fuite</th><th class="p-2">Manque</th><th class="p-2">Qualité</th><th class="p-2">Div.Tech</th><th class="p-2">Surfact</th><th class="p-2">Index</th><th class="p-2">Abs.Fact</th><th class="p-2">Div.Comm</th><th class="p-2">Obs</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     }
 
+    function renderRegistreReclamationsTable(container, sheet) {
+      const list = filterByDateAndKeyword('registre_reclamations', true);
+      const fields = getSheetFieldDefinitions('registre_reclamations');
+      const total = list.length;
+      const doneCount = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
+      const pendingCount = total - doneCount;
+
+      const kpiStrip = document.getElementById('reclamationsKpiStrip');
+      if (kpiStrip) {
+        kpiStrip.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-3 text-center"><p class="text-[11px] font-bold text-slate-500">إجمالي الشكاوى</p><p class="text-lg font-extrabold text-[#108bca]">${total}</p></div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3 text-center"><p class="text-[11px] font-bold text-amber-700">قيد المعالجة</p><p class="text-lg font-extrabold text-amber-600">${pendingCount}</p></div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-3 text-center"><p class="text-[11px] font-bold text-emerald-700">تمت المعالجة</p><p class="text-lg font-extrabold text-emerald-600">${doneCount}</p></div>
+          <div class="bg-white rounded-xl border border-sky-200 p-3 text-center"><p class="text-[11px] font-bold text-sky-700">نسبة المعالجة</p><p class="text-lg font-extrabold text-sky-700">${total > 0 ? Math.round((doneCount / total) * 100) : 0}%</p></div>
+        `;
+      }
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs" dir="rtl">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-center">#</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
+              const isDone = (r.data?.statut || '').includes('Traitée');
+              return `
+                <tr class="${isDone ? 'bg-emerald-50/40' : ''}">
+                  <td class="p-2 text-center font-bold">${idx + 1}</td>
+                  ${fields.map((f) => {
+                    const v = String(r.data?.[f.key] ?? '');
+                    if (f.key === 'statut') {
+                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${isDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${escapeHtml(v)}</button></td>`;
+                    }
+                    return `<td class="p-2 text-center font-semibold">${escapeHtml(v)}</td>`;
+                  }).join('')}
+                  <td class="no-print p-2 text-center whitespace-nowrap">
+                    <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
     function renderGenericOfficialTable(container, sheet) {
       const list = filterByDateAndKeyword(sheet.id, true);
       const fields = getSheetFieldDefinitions(sheet.id);
@@ -2201,6 +2252,179 @@
       a.download = `حصيلة_النشاطات_ADE_BBA_${getTodayStr()}.doc`;
       a.click();
       URL.revokeObjectURL(url);
+    };
+
+    window.openWordBilanModal = function () {
+      const modal = document.getElementById('wordBilanModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = globalStartDate || `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = globalEndDate || `${yr}-06-30`;
+      document.getElementById('wordFbTotalFollowers').value = adminConfig.fbTotalFollowers || 16631;
+      renderWordBilanPreview();
+    };
+
+    window.closeWordBilanModal = function () {
+      document.getElementById('wordBilanModal')?.classList.add('hidden');
+    };
+
+    window.setWordDefaultFirstSemester = function () {
+      const yr = (document.getElementById('wordStartDate')?.value || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = `${yr}-06-30`;
+      renderWordBilanPreview();
+    };
+
+    window.execWordRichCmd = function (cmd, val = null) {
+      document.execCommand(cmd, false, val);
+    };
+
+    window.copyWordBilanText = function () {
+      const text = document.getElementById('wordBilanPreviewBox')?.innerText || '';
+      fallbackCopyText(text);
+    };
+
+    window.renderWordBilanPreview = function () {
+      const start = document.getElementById('wordStartDate')?.value || '2026-01-01';
+      const end = document.getElementById('wordEndDate')?.value || '2026-06-30';
+      const fbFollowers = document.getElementById('wordFbTotalFollowers')?.value || adminConfig.fbTotalFollowers || 16631;
+      const inRange = (id) => records.filter((r) => r.sheetId === id && (!start || (r.data?.date || '') >= start) && (!end || (r.data?.date || '') <= end));
+
+      const presse = inRange('veille_presse');
+      const comm = inRange('comm_presse');
+      const flash = inRange('flache_infeau');
+      const radioTv = inRange('radio_tv');
+      const fb = inRange('facebook');
+      const yt = inRange('youtube');
+      const assoc = inRange('associations');
+      const cato = inRange('bilan_cato');
+
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const totalReg = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data?.[`reg_${k}`] || 0), 0), 0);
+      const totalTrt = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data?.[`trt_${k}`] || 0), 0), 0);
+
+      document.getElementById('wordBilanPreviewBox').innerHTML = `
+        <div style="font-family: 'Cairo', Arial, sans-serif; line-height: 1.8; color: #0f172a;" dir="rtl">
+          <div style="text-align: center; border-bottom: 2px solid #0b6ea1; padding-bottom: 10px; margin-bottom: 16px;">
+            <p style="margin: 0; font-weight: bold;">${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.zoneNameAr)} / ${escapeHtml(adminConfig.unitNameAr)}</p>
+            <h2 style="margin: 6px 0; color: #0b6ea1; font-size: 18px;">حصيلة نشاطات خلية الاتصال ومركز الاستقبال الهاتفي CATO</h2>
+            <p style="margin: 0; font-size: 12px; color: #475569;">الفترة الممتدة من <strong>${escapeHtml(start)}</strong> إلى غاية <strong>${escapeHtml(end)}</strong></p>
+          </div>
+          <h3 style="color: #0b6ea1;">1. الرصد الصحفي والبيانات الصحفية:</h3>
+          <p>• عدد المقالات الصحفية المرصودة: <strong>${presse.length}</strong> مقال (إيجابي: ${presse.filter((p) => p.data?.tonalite === 'POSITIF').length} | سلبي: ${presse.filter((p) => p.data?.tonalite === 'NEGATIF').length}).</p>
+          <p>• عدد البيانات الصحفية الصادرة للزبائن: <strong>${comm.length}</strong> بيان صحفي.</p>
+          <h3 style="color: #0b6ea1;">2. نشرية فلاش أنفو (Flash InF'Eau):</h3>
+          <p>• عدد نشريات Flash InF'Eau الصادرة: <strong>${flash.length}</strong> نشرية.</p>
+          <h3 style="color: #0b6ea1;">3. التدخلات الإذاعية والتلفزيونية:</h3>
+          <p>• مجموع الحصص والتدخلات الإعلامية: <strong>${radioTv.length}</strong> تدخل.</p>
+          <h3 style="color: #0b6ea1;">4. التواصل الرقمي (فيسبوك ويوتيوب):</h3>
+          <p>• عدد منشورات صفحة فيسبوك الرسمية (${escapeHtml(adminConfig.unitNameFr)}): <strong>${fb.length}</strong> منشور — إجمالي المتابعين: <strong>${fbFollowers}</strong> متابع.</p>
+          <p>• عدد الروبورتاجات والفيديوهات على قناة يوتيوب: <strong>${yt.length}</strong> روبورتاج.</p>
+          <h3 style="color: #0b6ea1;">5. اللقاءات مع جمعيات الأحياء والمجتمع المدني:</h3>
+          <p>• عدد اللقاءات والجلسات التنسيقية المنظمة: <strong>${assoc.length}</strong> لقاء.</p>
+          <h3 style="color: #0b6ea1;">6. حصيلة مركز الاستقبال الهاتفي CATO (${escapeHtml(adminConfig.greenPhone)}):</h3>
+          <p>• إجمالي الشكاوى والمكالمات المسجلة: <strong>${totalReg}</strong> شكوى، تمت معالجة <strong>${totalTrt}</strong> شكوى منها.</p>
+        </div>
+      `;
+    };
+
+    function getMonthsSequenceInRange(start, end) {
+      const res = [];
+      const [sy, sm] = (start || '2026-01-01').split('-').map(Number);
+      const [ey, em] = (end || '2026-06-30').split('-').map(Number);
+      let y = sy, m = sm;
+      while (y < ey || (y === ey && m <= em)) {
+        const mm = String(m).padStart(2, '0');
+        res.push({ ym: `${y}-${mm}`, label: `${MONTHS_AR_NAMES[mm] || mm} ${y}` });
+        m++;
+        if (m > 12) { m = 1; y++; }
+        if (res.length > 24) break;
+      }
+      return res;
+    }
+
+    function formatArabicDateLabel(d) {
+      if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || '';
+      const [y, m, day] = d.split('-');
+      return `${day} ${MONTHS_AR_NAMES[m] || m} ${y}`;
+    }
+
+    window.exportFullWorkbookWithFormat = function () {
+      if (typeof XLSX === 'undefined') return;
+      const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
+      const wb = XLSX.utils.book_new();
+      getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest').forEach((s) => {
+        const fields = s.id === 'bilan_cato'
+          ? [{ key: 'date', label: 'Date' }, { key: 'observation', label: 'Observation' }]
+          : getSheetFieldDefinitions(s.id);
+        const list = filterByDateAndKeyword(s.id, false);
+        const aoa = [
+          fields.map((f) => getColDisplayLabel(s.id, f.key, f.label)),
+          ...list.map((r) => fields.map((f) => r.data?.[f.key] ?? ''))
+        ];
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), s.excelName.slice(0, 31));
+      });
+      XLSX.writeFile(wb, `Hissila_ADE_BBA_${getTodayStr()}.${fmt}`);
+    };
+
+    window.exportSingleSheetWithChosenFormat = function () {
+      if (!activeSheetId || typeof XLSX === 'undefined') return;
+      const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
+      const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      const tbl = document.querySelector('#officialTableContainer table');
+      if (!tbl || !sheet) return;
+      const wb = XLSX.utils.table_to_book(tbl, { sheet: sheet.excelName.slice(0, 31) });
+      XLSX.writeFile(wb, `${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}_${getTodayStr()}.${fmt}`);
+    };
+
+    window.importWorkbookXLSX = function (event) {
+      const file = event.target.files?.[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        wb.SheetNames.forEach((name) => {
+          const sheet = getAllSheetsMeta().find((s) => s.excelName.toLowerCase() === name.toLowerCase());
+          if (!sheet || sheet.id === 'bilan_trimest') return;
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+          const fields = getSheetFieldDefinitions(sheet.id);
+          rows.forEach((row) => {
+            const data = { date: getTodayStr() };
+            fields.forEach((f) => {
+              if (row[f.label] !== undefined) data[f.key] = row[f.label];
+            });
+            saveRecordToStore({ id: `imp_${Date.now()}_${Math.random()}`, sheetId: sheet.id, data });
+          });
+        });
+        showToast('تم استيراد بيانات ملف Excel بنجاح!', 'success');
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    window.addInlineMonthExcelRow = function () {
+      if (!activeSheetId) return;
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      const anchor = getActiveMonthAnchorDate();
+      inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      isMonthlyInlineExcelActive = false;
+      toggleMonthlyInlineExcelMode();
+    };
+
+    window.saveInlineMonthExcelRows = function () {
+      if (!activeSheetId) return;
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      inlineMonthMatrix.forEach((row) => {
+        const hasContent = row.cells.some((c, i) => fields[i]?.key !== 'date' && String(c || '').trim() !== '');
+        if (!hasContent) return;
+        const data = {};
+        fields.forEach((f, i) => {
+          data[f.key] = f.type === 'number' ? Number(row.cells[i] || 0) : String(row.cells[i] || '').trim();
+        });
+        saveRecordToStore({ id: row.id || `m_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data });
+      });
+      toggleMonthlyInlineExcelMode();
+      showToast('تم حفظ بيانات الشهر بنجاح!', 'success');
     };
 
     // ==================== EXCEL LAB, PASTE, CROSS-INSERT & PRESENTATION ====================
@@ -2568,6 +2792,14 @@
     };
 
     window.addEventListener('DOMContentLoaded', () => {
+      const ctrlBtn = document.getElementById('btnControlRoomHeader');
+      if (ctrlBtn) {
+        ctrlBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.openControlRoom();
+        });
+      }
       if (IS_WORKERS_LINK_MODE) {
         const badge = document.getElementById('gateModeBadge');
         const sub = document.getElementById('gateSubtitleText');
