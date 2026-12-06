@@ -2403,6 +2403,170 @@
     window.toggleSidebar = function () { document.getElementById('sidebar')?.classList.toggle('open'); document.getElementById('sidebarOverlay')?.classList.toggle('hidden'); };
     window.closeSidebar = function () { document.getElementById('sidebar')?.classList.remove('open'); document.getElementById('sidebarOverlay')?.classList.add('hidden'); };
 
+    // ==================== ADMIN CONTROL ROOM & MODEL DESIGNER ====================
+    window.openControlRoom = function () {
+      const modal = document.getElementById('controlRoomModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+
+      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
+      const optionsHtml = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)} — ${escapeHtml(s.titleAr)}</option>`).join('');
+
+      const designerSelect = document.getElementById('designerSheetSelect');
+      if (designerSelect) designerSelect.innerHTML = optionsHtml;
+
+      const adminTargetSelect = document.getElementById('adminTargetSheetSelect');
+      if (adminTargetSelect) adminTargetSelect.innerHTML = optionsHtml;
+
+      const shareUrlEl = document.getElementById('workersShareUrlDisplay');
+      if (shareUrlEl) shareUrlEl.textContent = getWorkersReclamationsUrl();
+
+      const setInputVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+      setInputVal('ctrlOrgNameAr', adminConfig.orgNameAr);
+      setInputVal('ctrlUnitNameAr', adminConfig.unitNameAr);
+      setInputVal('ctrlZoneNameAr', adminConfig.zoneNameAr);
+      setInputVal('ctrlUnitNameFr', adminConfig.unitNameFr);
+      setInputVal('ctrlGreenPhone', adminConfig.greenPhone);
+      setInputVal('ctrlFbFollowers', adminConfig.fbTotalFollowers);
+      setInputVal('firebaseConfigInput', adminConfig.firebaseConfigRaw);
+
+      loadSheetDesignerConfig();
+      renderAdminSheetFieldsList();
+      renderUsersApprovalTable();
+      switchControlTab('schema');
+    };
+
+    window.closeControlRoom = function () {
+      document.getElementById('controlRoomModal')?.classList.add('hidden');
+    };
+
+    window.switchControlTab = function (tab) {
+      const tabs = {
+        schema: { panel: 'controlTabSchema', btn: 'tabBtnSchema' },
+        users: { panel: 'controlTabUsers', btn: 'tabBtnUsers' },
+        globalSettings: { panel: 'controlTabGlobalSettings', btn: 'tabBtnGlobalSettings' },
+        cloud: { panel: 'controlTabCloud', btn: 'tabBtnCloud' }
+      };
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const isCurrent = key === tab;
+        document.getElementById(cfg.panel)?.classList.toggle('hidden', !isCurrent);
+        const btn = document.getElementById(cfg.btn);
+        if (btn) btn.className = isCurrent ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      });
+    };
+
+    window.loadSheetDesignerConfig = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      const listEl = document.getElementById('designerColumnsEditorList');
+      if (!sheetId || !listEl) return;
+
+      const design = adminConfig.sheetDesigns?.[sheetId] || {};
+      const bgInp = document.getElementById('designerHeaderBgColor');
+      const txtInp = document.getElementById('designerHeaderTextColor');
+      const sizeInp = document.getElementById('designerFontSize');
+      const dirInp = document.getElementById('designerDir');
+      if (bgInp) bgInp.value = design.headerBg || '#108bca';
+      if (txtInp) txtInp.value = design.headerText || '#ffffff';
+      if (sizeInp) sizeInp.value = design.fontSize || '12';
+      if (dirInp) dirInp.value = design.dir || 'ltr';
+
+      if (sheetId === 'bilan_cato') {
+        listEl.innerHTML = '<p class="text-xs font-bold text-slate-600 p-2">جدول CATO يتبع الهيكل الرسمي المعتمد (8 فئات تقنية وتجارية).</p>';
+        return;
+      }
+
+      const fields = getSheetFieldDefinitions(sheetId);
+      listEl.innerHTML = fields.map((f) => `
+        <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200">
+          <span class="text-[11px] font-mono text-slate-500 w-28 truncate" dir="ltr">${escapeHtml(f.key)}</span>
+          <input type="text" data-col-key="${escapeHtml(f.key)}" value="${escapeHtml(getColDisplayLabel(sheetId, f.key, f.label))}" class="designer-col-label-input flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold" />
+        </div>
+      `).join('');
+    };
+
+    window.saveAndApproveSheetDesigner = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      if (!sheetId) return;
+      const colLabels = {};
+      document.querySelectorAll('.designer-col-label-input').forEach((inp) => {
+        const key = inp.getAttribute('data-col-key');
+        if (key && inp.value.trim()) colLabels[key] = inp.value.trim();
+      });
+      adminConfig.sheetDesigns = adminConfig.sheetDesigns || {};
+      adminConfig.sheetDesigns[sheetId] = {
+        headerBg: document.getElementById('designerHeaderBgColor')?.value || '#108bca',
+        headerText: document.getElementById('designerHeaderTextColor')?.value || '#ffffff',
+        fontSize: document.getElementById('designerFontSize')?.value || '12',
+        dir: document.getElementById('designerDir')?.value || 'ltr',
+        colLabels
+      };
+      persistLocalCache();
+      if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تم اعتماد التصميم كقالب رسمي للورقة بنجاح!', 'success');
+    };
+
+    window.resetSheetDesignerDefaults = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      if (!sheetId || !adminConfig.sheetDesigns) return;
+      delete adminConfig.sheetDesigns[sheetId];
+      persistLocalCache();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تمت استعادة التصميم الافتراضي للورقة.', 'success');
+    };
+
+    window.renderAdminSheetFieldsList = function () {
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const box = document.getElementById('adminCustomFieldsList');
+      if (!sheetId || !box) return;
+      const custom = adminConfig.customFields?.[sheetId] || [];
+      box.innerHTML = custom.length === 0
+        ? '<p class="text-slate-500">لا توجد أعمدة إضافية مخصصة لهذه الورقة حالياً.</p>'
+        : custom.map((f, idx) => `
+          <div class="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+            <span class="font-bold">${escapeHtml(f.label)} (${escapeHtml(f.type)})</span>
+            <button type="button" onclick="removeCustomFieldFromSheet('${sheetId}', ${idx})" class="text-rose-600 font-bold">حذف</button>
+          </div>
+        `).join('');
+    };
+
+    window.addCustomFieldToSheet = function () {
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const label = document.getElementById('newFieldLabel')?.value.trim();
+      const type = document.getElementById('newFieldType')?.value || 'text';
+      if (!sheetId || !label) return;
+      adminConfig.customFields = adminConfig.customFields || {};
+      adminConfig.customFields[sheetId] = adminConfig.customFields[sheetId] || [];
+      adminConfig.customFields[sheetId].push({ key: `custom_${Date.now()}`, label, type });
+      document.getElementById('newFieldLabel').value = '';
+      persistLocalCache();
+      renderAdminSheetFieldsList();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
+      showToast('تمت إضافة العمود الجديد للجدول!', 'success');
+    };
+
+    window.removeCustomFieldFromSheet = function (sheetId, idx) {
+      if (!adminConfig.customFields?.[sheetId]) return;
+      adminConfig.customFields[sheetId].splice(idx, 1);
+      persistLocalCache();
+      renderAdminSheetFieldsList();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
+    };
+
+    window.downloadModelTemplateXLSX = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      const sheet = getAllSheetsMeta().find((s) => s.id === sheetId);
+      if (!sheet || typeof XLSX === 'undefined') return;
+      const headers = sheetId === 'bilan_cato'
+        ? ['Date', 'Fuite (Enr)', 'Manque (Enr)', 'Qualité (Enr)', 'Divers Tech (Enr)', 'Surfact (Enr)', 'Index (Enr)', 'Abs Fact (Enr)', 'Divers Comm (Enr)', 'Observation']
+        : getSheetFieldDefinitions(sheetId).map((f) => getColDisplayLabel(sheetId, f.key, f.label));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers]), sheet.excelName.slice(0, 31));
+      XLSX.writeFile(wb, `Modele_${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    };
+
     window.addEventListener('DOMContentLoaded', () => {
       if (IS_WORKERS_LINK_MODE) {
         const badge = document.getElementById('gateModeBadge');
