@@ -1079,6 +1079,263 @@
       return [...SHEETS_META, ...custom];
     }
 
+    // ==================== LOCAL STORAGE & CLOUD SYNC CORE ====================
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(LS_RECORDS_KEY);
+        if (raw) records = JSON.parse(raw) || [];
+        const rawObs = localStorage.getItem(LS_MONTH_OBS_KEY);
+        if (rawObs) monthObsMap = JSON.parse(rawObs) || {};
+        const rawAdmin = localStorage.getItem(LS_ADMIN_CONFIG_KEY);
+        if (rawAdmin) {
+          adminConfig = { ...adminConfig, ...(JSON.parse(rawAdmin) || {}) };
+        }
+        if (!adminConfig.firebaseConfigRaw || !adminConfig.firebaseConfigRaw.trim()) {
+          adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+        }
+      } catch (_) {}
+    }
+
+    function persistLocalCache() {
+      try {
+        localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(records));
+        localStorage.setItem(LS_MONTH_OBS_KEY, JSON.stringify(monthObsMap));
+        localStorage.setItem(LS_ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
+      } catch (_) {}
+    }
+
+    function saveRecordToStore(recordObj) {
+      const idx = records.findIndex((r) => r.id === recordObj.id);
+      if (idx >= 0) records[idx] = recordObj;
+      else records.push(recordObj);
+      persistLocalCache();
+      refreshAllViews();
+      syncSingleRecordToCloud(recordObj);
+    }
+
+    function deleteRecordFromStore(id) {
+      records = records.filter((r) => r.id !== id);
+      persistLocalCache();
+      refreshAllViews();
+      deleteSingleRecordFromCloud(id);
+    }
+
+    window.saveMonthObs = function (ym, val) {
+      monthObsMap[ym] = val;
+      persistLocalCache();
+      if (firebaseDbInstance && firebaseUser) {
+        setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', `obs_${ym}`), {
+          recordType: 'month_obs', ym, obs: val
+        }).catch(() => {});
+      }
+    };
+
+    async function syncSingleRecordToCloud(rec) {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      try {
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', rec.id), {
+          ...rec, updatedBy: firebaseUser.email || firebaseUser.uid
+        });
+      } catch (_) {}
+    }
+
+    async function deleteSingleRecordFromCloud(id) {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      try {
+        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
+      } catch (_) {}
+    }
+
+    function parseFirebaseConfigInput(rawText) {
+      if (!rawText || !rawText.trim()) return null;
+      let cleaned = rawText.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      const s = cleaned.indexOf('{'), e = cleaned.lastIndexOf('}');
+      if (s >= 0 && e > s) cleaned = cleaned.slice(s, e + 1);
+      try { return JSON.parse(cleaned); } catch (_) {
+        const jsonified = cleaned.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"').replace(/,\s*}/g, '}');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    async function initDynamicFirebase(notify = false) {
+      try {
+        const cfg = parseFirebaseConfigInput(adminConfig.firebaseConfigRaw) || DEFAULT_FIREBASE_CONFIG;
+        if (getApps().length > 0) {
+          for (const existingApp of getApps()) await deleteApp(existingApp);
+        }
+        firebaseAppInstance = initializeApp(cfg);
+        firebaseAuthInstance = getAuth(firebaseAppInstance);
+        firebaseDbInstance = getFirestore(firebaseAppInstance);
+
+        try {
+          const redir = await getRedirectResult(firebaseAuthInstance);
+          if (redir?.user) firebaseUser = redir.user;
+        } catch (_) {}
+
+        onAuthStateChanged(firebaseAuthInstance, async (user) => {
+          firebaseUser = user || null;
+          const txt = document.getElementById('cloudStatusText');
+          if (txt && user) txt.textContent = user.email || 'متصل';
+          if (user) await evaluateUserAccessAndSync(user);
+          else showGateState('login');
+        });
+
+        if (notify) showToast(`تم تحديث الربط مع (${cfg.projectId}) بنجاح!`, 'success');
+      } catch (err) {
+        if (notify) showToast(`خطأ في إعدادات Firebase: ${err?.message || err}`, 'error');
+      }
+    }
+
+    window.saveAndConnectFirebaseFromUI = async function () {
+      const raw = document.getElementById('firebaseConfigInput')?.value.trim();
+      if (!raw) return;
+      adminConfig.firebaseConfigRaw = raw;
+      persistLocalCache();
+      await initDynamicFirebase(true);
+    };
+
+    window.pushAllLocalDataToCloud = async function () {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      for (const rec of records) await syncSingleRecordToCloud(rec);
+      showToast(`تمت مزامنة ${records.length} سجل إلى السحابة!`, 'success');
+    };
+
+    function attachSharedOrgCloudListener() {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
+      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records');
+      unsubscribeCloudRecords = onSnapshot(colRef, (snapshot) => {
+        if (snapshot.empty) {
+          if (records.length === 0 && !window._seeded2026) {
+            window._seeded2026 = true;
+            seedSampleData2026(false);
+          }
+          return;
+        }
+        const cloudList = [];
+        const cloudObs = {};
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d.recordType === 'month_obs') cloudObs[d.ym] = d.obs || '';
+          else if (d.sheetId && d.data) cloudList.push({ id: docSnap.id, ...d });
+        });
+        if (cloudList.length > 0) {
+          records = cloudList;
+          monthObsMap = { ...monthObsMap, ...cloudObs };
+          persistLocalCache();
+          refreshAllViews();
+        }
+      });
+    }
+
+    function attachUsersApprovalListener() {
+      if (!firebaseDbInstance) return;
+      if (unsubscribeUsersList) unsubscribeUsersList();
+      const usersCol = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users');
+      unsubscribeUsersList = onSnapshot(usersCol, (snap) => {
+        const list = [];
+        snap.forEach((d) => list.push(d.data()));
+        allPlatformUsers = list.sort((a, b) => (a.status === 'pending' ? -1 : 1));
+        const pendingCount = list.filter((u) => u.status === 'pending').length;
+        const badge = document.getElementById('pendingUsersBadgeCount');
+        if (badge) {
+          badge.textContent = pendingCount;
+          badge.classList.toggle('hidden', pendingCount === 0);
+        }
+        renderUsersApprovalTable();
+      });
+    }
+
+    window.setUserPlatformRole = async function (uid, role) {
+      if (!firebaseDbInstance) return;
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { role }, { merge: true });
+      showToast('تم تحديث نطاق وصول المستخدم.', 'success');
+    };
+
+    window.setUserApprovalStatus = async function (uid, status) {
+      if (!firebaseDbInstance) return;
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { status }, { merge: true });
+      showToast(status === 'approved' ? 'تمت الموافقة وتفعيل الحساب!' : 'تم تعليق الحساب.', 'success');
+    };
+
+    window.handleInternalEmailLogin = async function (e) {
+      e.preventDefault();
+      const email = document.getElementById('gateLoginEmail').value.trim();
+      const pass = document.getElementById('gateLoginPassword').value;
+      const fbEl = document.getElementById('gateStatusFeedback');
+      fbEl.textContent = 'جاري التحقق...';
+      try {
+        const cred = await signInWithEmailAndPassword(firebaseAuthInstance, email, pass);
+        fbEl.textContent = '';
+        await evaluateUserAccessAndSync(cred.user);
+      } catch (err) {
+        fbEl.textContent = 'بيانات الدخول غير صحيحة أو الحساب غير مفعل.';
+      }
+    };
+
+    window.handleInternalAccountRequest = async function (e) {
+      e.preventDefault();
+      const name = document.getElementById('gateRegName').value.trim();
+      const email = document.getElementById('gateRegEmail').value.trim();
+      const pass = document.getElementById('gateRegPassword').value;
+      const fbEl = document.getElementById('gateStatusFeedback');
+      try {
+        const cred = await createUserWithEmailAndPassword(firebaseAuthInstance, email, pass);
+        await updateProfile(cred.user, { displayName: name });
+        fbEl.textContent = '';
+        await evaluateUserAccessAndSync(cred.user, name);
+      } catch (err) {
+        fbEl.textContent = err?.message || 'تعذر إنشاء الطلب.';
+      }
+    };
+
+    window.handleGoogleAuthAction = async function () {
+      if (!firebaseAuthInstance) await initDynamicFirebase(false);
+      if (!firebaseAuthInstance) return;
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const res = await signInWithPopup(firebaseAuthInstance, provider);
+        firebaseUser = res.user;
+        await evaluateUserAccessAndSync(res.user);
+      } catch (err) {
+        document.getElementById('gateStatusFeedback').textContent = err?.message || String(err);
+      }
+    };
+
+    window.recheckCurrentUserApproval = async function () {
+      if (firebaseUser) await evaluateUserAccessAndSync(firebaseUser);
+    };
+
+    window.gateLogoutUser = async function () {
+      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
+      if (unsubscribeUsersList) unsubscribeUsersList();
+      currentUserProfile = null;
+      if (firebaseAuthInstance) await signOut(firebaseAuthInstance);
+      showGateState('login');
+    };
+
+    function getNextAnnualFlashNumber(yearStr) {
+      const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
+      const items = records.filter((r) => r.sheetId === 'flache_infeau' && (r.data?.date || '').startsWith(yr));
+      let maxNum = 0;
+      items.forEach((r) => {
+        const m = String(r.data?.numero || '').match(/(\d+)/);
+        if (m && Number(m[1]) < 1000 && Number(m[1]) > maxNum) maxNum = Number(m[1]);
+      });
+      return Math.max(maxNum + 1, items.length + 1);
+    }
+
+    window.seedSampleData2026 = function (notify = true) {
+      const demo = [
+        { id: 'demo_cato_1', sheetId: 'bilan_cato', data: { date: '2026-01-15', reg_fuite: 48, reg_manque: 31, reg_qualite: 3, reg_divers_tech: 11, reg_surfact: 19, reg_index: 9, reg_abs_fact: 7, reg_divers_comm: 14, trt_fuite: 45, trt_manque: 29, trt_qualite: 3, trt_divers_tech: 10, trt_surfact: 18, trt_index: 9, trt_abs_fact: 7, trt_divers_comm: 13, observation: 'حصيلة جانفي 2026' } },
+        { id: 'demo_rec_1', sheetId: 'registre_reclamations', data: { date: getTodayStr(), heure: '09:30', ref_num: 'REC-001/2026', centre: 'مركز توزيع برج بوعريريج (Centre BBA)', commune: 'برج بوعريريج', adresse: 'حي 500 مسكن', plaignant: 'مواطن', telephone: '', canal_rec: 'الرقم الأخضر 1593', type_rec: 'Fuite (تسرب مياه)', service: 'فرقة التوزيع والصيانة', statut: 'En cours (قيد المعالجة)', date_traitement: '', observation: 'تسرب في قناة التوزيع' } },
+        { id: 'demo_flash_1', sheetId: 'flache_infeau', data: { unite: 'ADE BORDJ BOU ARRERIDJ', intitule: "Flash InF'Eau N° 01/2026", theme: 'المؤسسة ضيف الإذاعة المحلية', date: '2026-02-10', numero: 'N° 01/2026', observation: '' } }
+      ];
+      demo.forEach((d) => saveRecordToStore(d));
+      if (notify) showToast('تمت تعبئة البيانات النموذجية بنجاح.', 'success');
+    };
+
     // ==================== AUTH & GATE ====================
     window.switchGateTab = function (tab) {
       const isLogin = tab === 'login';
@@ -1206,71 +1463,31 @@
       document.querySelectorAll('.admin-only-el').forEach((el) => {
         el.classList.toggle('hidden', lockToReclamations);
       });
+      const canExport = isMasterAdmin(firebaseUser) || currentUserProfile?.role === 'admin' || currentUserProfile?.canExport !== false;
+      document.querySelectorAll('.export-print-el').forEach((el) => {
+        el.classList.toggle('hidden', !canExport);
+      });
       if (lockToReclamations) {
         openSheet('registre_reclamations');
       }
     }
 
-    window.handleInternalEmailLogin = async function (e) {
-      e.preventDefault();
-      const email = document.getElementById('gateLoginEmail').value.trim();
-      const pass = document.getElementById('gateLoginPassword').value;
-      const fbEl = document.getElementById('gateStatusFeedback');
-      fbEl.textContent = 'جاري الدخول...';
-      try {
-        const cred = await signInWithEmailAndPassword(firebaseAuthInstance, email, pass);
-        fbEl.textContent = '';
-        await evaluateUserAccessAndSync(cred.user);
-      } catch (err) {
-        fbEl.textContent = err?.message || 'بيانات الدخول غير صحيحة.';
-      }
+    // ==================== BORDJ BOU ARRERIDJ DISTRIBUTION CENTERS & COMMUNES ====================
+    const BBA_CENTRES_MAP = {
+      'مركز توزيع برج بوعريريج (Centre BBA)': ['برج بوعريريج', 'سيدي امبارك', 'حسناوة', 'المعاضيد'],
+      'مركز توزيع رأس الوادي (Centre Ras El Oued)': ['رأس الوادي', 'عين تسرة', 'أولاد براهم'],
+      'مركز توزيع المنصورة (Centre Mansourah)': ['المنصورة', 'المهير', 'حرازة', 'بن داود', 'أولاد سيدي إبراهيم'],
+      'مركز توزيع برج الغدير (Centre Bordj Ghedir)': ['برج الغدير', 'العش', 'غلاسة', 'تقلعيت', 'بليمور'],
+      'مركز توزيع مجانة (Centre Medjana)': ['مجانة', 'العناصر', 'أولاد دحمان', 'تفرق', 'جعافرة', 'الماين', 'القلعة'],
+      'مركز توزيع بئر قاصد علي (Centre Bir Kasd Ali)': ['بئر قاصد علي', 'خليل', 'سيدي امبارك'],
+      'مركز توزيع الحمادية (Centre El Hamadia)': ['الحمادية', 'الرابطة', 'القصور', 'ثنية النصر']
     };
 
-    window.handleInternalAccountRequest = async function (e) {
-      e.preventDefault();
-      const name = document.getElementById('gateRegName').value.trim();
-      const email = document.getElementById('gateRegEmail').value.trim();
-      const pass = document.getElementById('gateRegPassword').value;
-      const fbEl = document.getElementById('gateStatusFeedback');
-      fbEl.textContent = 'جاري إرسال الطلب...';
-      try {
-        const cred = await createUserWithEmailAndPassword(firebaseAuthInstance, email, pass);
-        await updateProfile(cred.user, { displayName: name });
-        fbEl.textContent = '';
-        await evaluateUserAccessAndSync(cred.user, name);
-      } catch (err) {
-        fbEl.textContent = err?.message || 'تعذر إنشاء الحساب.';
-      }
-    };
-
-    window.recheckCurrentUserApproval = async function () {
-      if (firebaseUser) await evaluateUserAccessAndSync(firebaseUser);
-    };
-
-    window.gateLogoutUser = async function () {
-      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
-      if (firebaseAuthInstance) await signOut(firebaseAuthInstance);
-      showGateState('login');
-    };
-
-    function attachUsersApprovalListener() {
-      if (!firebaseDbInstance) return;
-      if (unsubscribeUsersList) unsubscribeUsersList();
-      const usersCol = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users');
-      unsubscribeUsersList = onSnapshot(usersCol, (snap) => {
-        const list = [];
-        snap.forEach((d) => list.push(d.data()));
-        allPlatformUsers = list;
-        const pendingCount = list.filter((u) => u.status === 'pending').length;
-        const badge = document.getElementById('pendingUsersBadgeCount');
-        if (badge) {
-          badge.textContent = pendingCount;
-          badge.classList.toggle('hidden', pendingCount === 0);
-        }
-        renderUsersApprovalTable();
-      });
-    }
-
+    const BBA_COMMON_QUARTIERS = [
+      'حي 500 مسكن', 'حي الجباس', 'حي 12 أوت', 'حي 05 جويلية', 'حي 1000 مسكن',
+      'حي بومرقد', 'حي الفوبور', 'حي الشهداء', 'حي الوئام', 'حي 20 أوت',
+      'وسط المدينة', 'حي المحطة', 'حي الحدائق', 'حي النصر', 'حي السلام'
+    ];
     function renderUsersApprovalTable() {
       const box = document.getElementById('usersApprovalTableContainer');
       if (!box) return;
@@ -1278,9 +1495,10 @@
         <table class="excel-grid text-xs">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th class="p-2 text-right">الاسم</th>
+              <th class="p-2 text-right">الاسم والمصلحة</th>
               <th class="p-2 text-center">البريد الإلكتروني</th>
-              <th class="p-2 text-center">نوع الصلاحية</th>
+              <th class="p-2 text-center">نطاق الوصول (الصفحات)</th>
+              <th class="p-2 text-center">الطباعة والتحميل (Excel/Word)</th>
               <th class="p-2 text-center">الحالة</th>
               <th class="p-2 text-center">الإجراء</th>
             </tr>
@@ -1290,6 +1508,7 @@
               const isMaster = (u.email || '').toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
               const isApproved = u.status === 'approved' || isMaster;
               const currentRole = isMaster ? 'admin' : (u.role || 'agent_reclamations');
+              const canExport = isMaster ? true : (u.canExport !== false);
               return `
                 <tr>
                   <td class="p-2 font-extrabold">${escapeHtml(u.displayName || '')}</td>
@@ -1297,8 +1516,16 @@
                   <td class="p-2 text-center">
                     ${isMaster ? '<span class="badge badge-blue">مدير عام</span>' : `
                       <select onchange="setUserPlatformRole('${u.uid}', this.value)" class="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold">
-                        <option value="agent_reclamations" ${currentRole === 'agent_reclamations' ? 'selected' : ''}>عامل سجل الشكاوى فقط</option>
-                        <option value="admin" ${currentRole === 'admin' ? 'selected' : ''}>مدير (كامل المنصة والحصيلة)</option>
+                        <option value="agent_reclamations" ${currentRole === 'agent_reclamations' ? 'selected' : ''}>📋 سجل الشكاوى فقط</option>
+                        <option value="admin" ${currentRole === 'admin' ? 'selected' : ''}>🏢 كامل المنصة والحصيلة</option>
+                      </select>
+                    `}
+                  </td>
+                  <td class="p-2 text-center">
+                    ${isMaster ? '<span class="text-emerald-700 font-bold">مسموح دائماً</span>' : `
+                      <select onchange="setUserExportPermission('${u.uid}', this.value === 'true')" class="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold ${canExport ? 'text-emerald-800' : 'text-rose-700'}">
+                        <option value="true" ${canExport ? 'selected' : ''}>✅ مسموح (طباعة + Excel/Word)</option>
+                        <option value="false" ${!canExport ? 'selected' : ''}>🔒 إدخال فقط (بدون طباعة/تحميل)</option>
                       </select>
                     `}
                   </td>
@@ -1318,190 +1545,10 @@
       `;
     }
 
-    window.setUserPlatformRole = async function (uid, role) {
+    window.setUserExportPermission = async function (uid, canExport) {
       if (!firebaseDbInstance) return;
-      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { role }, { merge: true });
-      showToast('تم تحديث صلاحية المستخدم بنجاح.', 'success');
-    };
-
-    window.setUserApprovalStatus = async function (uid, status) {
-      if (!firebaseDbInstance) return;
-      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { status }, { merge: true });
-      showToast('تم تحديث حالة المستخدم.', 'success');
-    };
-
-    // ==================== STORAGE & FIREBASE ====================
-    function loadLocalCache() {
-      try {
-        const raw = localStorage.getItem(LS_RECORDS_KEY);
-        if (raw) records = JSON.parse(raw) || [];
-        const rawObs = localStorage.getItem(LS_MONTH_OBS_KEY);
-        if (rawObs) monthObsMap = JSON.parse(rawObs) || {};
-        const rawAdmin = localStorage.getItem(LS_ADMIN_CONFIG_KEY);
-        if (rawAdmin) adminConfig = { ...adminConfig, ...JSON.parse(rawAdmin) };
-        adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-      } catch (_) {}
-    }
-
-    function persistLocalCache() {
-      try {
-        localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(records));
-        localStorage.setItem(LS_MONTH_OBS_KEY, JSON.stringify(monthObsMap));
-        localStorage.setItem(LS_ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
-      } catch (_) {}
-    }
-
-    function saveRecordToStore(recordObj) {
-      const idx = records.findIndex((r) => r.id === recordObj.id);
-      if (idx >= 0) records[idx] = recordObj;
-      else records.push(recordObj);
-      persistLocalCache();
-      refreshAllViews();
-      syncSingleRecordToCloud(recordObj);
-    }
-
-    function deleteRecordFromStore(id) {
-      records = records.filter((r) => r.id !== id);
-      persistLocalCache();
-      refreshAllViews();
-      if (firebaseDbInstance && firebaseUser) {
-        deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id)).catch(() => {});
-      }
-    }
-
-    window.saveMonthObs = function (ym, val) {
-      monthObsMap[ym] = val;
-      persistLocalCache();
-      if (firebaseDbInstance && firebaseUser) {
-        setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', `obs_${ym}`), {
-          recordType: 'month_obs', ym, obs: val
-        }).catch(() => {});
-      }
-    };
-
-    async function syncSingleRecordToCloud(rec) {
-      if (!firebaseDbInstance || !firebaseUser) return;
-      try {
-        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', rec.id), rec);
-      } catch (_) {}
-    }
-
-    function attachSharedOrgCloudListener() {
-      if (!firebaseDbInstance || !firebaseUser) return;
-      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
-      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records');
-      unsubscribeCloudRecords = onSnapshot(colRef, (snapshot) => {
-        if (snapshot.empty) {
-          if (records.length === 0 && !window._seeded2026) {
-            window._seeded2026 = true;
-            seedSampleData2026(false);
-          }
-          return;
-        }
-        const cloudList = [];
-        const cloudObs = {};
-        snapshot.forEach((docSnap) => {
-          const d = docSnap.data();
-          if (d.recordType === 'month_obs') cloudObs[d.ym] = d.obs || '';
-          else if (d.sheetId && d.data) cloudList.push({ id: docSnap.id, ...d });
-        });
-        if (cloudList.length > 0) {
-          records = cloudList;
-          monthObsMap = { ...monthObsMap, ...cloudObs };
-          persistLocalCache();
-          refreshAllViews();
-        }
-      });
-    }
-
-    async function initDynamicFirebase() {
-      try {
-        if (getApps().length > 0) {
-          for (const a of getApps()) await deleteApp(a);
-        }
-        firebaseAppInstance = initializeApp(DEFAULT_FIREBASE_CONFIG);
-        firebaseAuthInstance = getAuth(firebaseAppInstance);
-        firebaseDbInstance = getFirestore(firebaseAppInstance);
-
-        try {
-          const redir = await getRedirectResult(firebaseAuthInstance);
-          if (redir?.user) firebaseUser = redir.user;
-        } catch (_) {}
-
-        onAuthStateChanged(firebaseAuthInstance, async (user) => {
-          firebaseUser = user || null;
-          document.getElementById('cloudStatusText').textContent = user ? (user.email || 'متصل') : 'غير متصل';
-          if (user) await evaluateUserAccessAndSync(user);
-          else showGateState('login');
-        });
-      } catch (err) {
-        document.getElementById('gateStatusFeedback').textContent = err?.message || String(err);
-      }
-    }
-
-    window.handleGoogleAuthAction = async function () {
-      if (!firebaseAuthInstance) await initDynamicFirebase();
-      try {
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
-        if (isMobile) {
-          await signInWithRedirect(firebaseAuthInstance, provider);
-          return;
-        }
-        try {
-          const res = await signInWithPopup(firebaseAuthInstance, provider);
-          firebaseUser = res.user;
-          await evaluateUserAccessAndSync(res.user);
-        } catch (popupErr) {
-          if (popupErr?.code === 'auth/popup-blocked' || popupErr?.code === 'auth/popup-closed-by-user') {
-            await signInWithRedirect(firebaseAuthInstance, provider);
-            return;
-          }
-          throw popupErr;
-        }
-      } catch (err) {
-        const msg = err?.message || String(err);
-        const fbEl = document.getElementById('gateStatusFeedback');
-        if (fbEl) fbEl.textContent = msg;
-        showToast(msg, 'warning');
-      }
-    };
-
-    window.saveAndConnectFirebaseFromUI = async function () {
-      const raw = document.getElementById('firebaseConfigInput')?.value.trim();
-      if (!raw) return;
-      adminConfig.firebaseConfigRaw = raw;
-      persistLocalCache();
-      await initDynamicFirebase();
-      showToast('تم تحديث إعدادات الربط السحابي.', 'success');
-    };
-
-    window.pushAllLocalDataToCloud = async function () {
-      if (!firebaseDbInstance || !firebaseUser) return;
-      for (const rec of records) await syncSingleRecordToCloud(rec);
-      showToast(`تم رفع ${records.length} سجل إلى قاعدة بيانات الوحدة المشتركة!`, 'success');
-    };
-
-    function getNextAnnualFlashNumber(yearStr) {
-      const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
-      const sameYearItems = records.filter((r) => r.sheetId === 'flache_infeau' && (r.data?.date || '').startsWith(yr));
-      return sameYearItems.length + 1;
-    }
-
-    // ==================== CORE DATA & NAVIGATION ====================
-    window.seedSampleData2026 = function (notify = true) {
-      const demo = [
-        { id: 'demo_rec_1', sheetId: 'registre_reclamations', data: { date: '2026-02-12', ref_num: 'REC-001/2026', plaignant: 'أحمد بن علي — حي 500 مسكن', commune: 'برج بوعريريج', type_rec: 'Fuite (تسرب مياه)', telephone: '0661000000', service: 'التوزيع والصيانة', statut: 'Traitée (معالجة)', observation: 'تم إصلاح التسرب في نفس اليوم' } },
-        { id: 'demo_cato_1', sheetId: 'bilan_cato', data: { date: '2026-01-15', reg_fuite: 48, reg_manque: 31, reg_qualite: 3, reg_divers_tech: 11, reg_surfact: 19, reg_index: 9, reg_abs_fact: 7, reg_divers_comm: 14, trt_fuite: 45, trt_manque: 29, trt_qualite: 3, trt_divers_tech: 10, trt_surfact: 18, trt_index: 9, trt_abs_fact: 7, trt_divers_comm: 13, observation: 'حصيلة جانفي 2026' } },
-        { id: 'demo_radio_1', sheetId: 'radio_tv', data: { chaine: 'RADIO BBA', emission: 'صباح الخير يا بلادي', date: '2026-02-10', passages: 2, temps: '30 MINUTE', source: 'ADE BORDJ BOU ARRERIDJ', observation: 'مداخلة إذاعية' } },
-        { id: 'demo_presse_1', sheetId: 'veille_presse', data: { organisme: 'يومية النصر', page: 'Page 06', date: '2026-02-19', titre_page: 'الجزائرية للمياه ببرج بوعريريج تطلق حملة للقضاء على التسربات', auteur: 'مراسل الولاية', source: 'ADE BORDJ BOU ARRERIDJ', tonalite: 'POSITIF', observation: '' } },
-        { id: 'demo_fb_1', sheetId: 'facebook', data: { followers: 62, date: '2026-03-05', type_pub: 'إعلان أشغال صيانة وتعديل برنامج التوزيع', reactivite: 18, reponses: '12', observation: '/' } },
-        { id: 'demo_flash_1', sheetId: 'flache_infeau', data: { unite: 'ADE BORDJ BOU ARRERIDJ', intitule: "Flash InF'Eau N° 01/2026", theme: 'المؤسسة ضيف الإذاعة المحلية (حصة مضامين)', date: '2026-07-01', numero: 'N° 01/2026', observation: '' } },
-        { id: 'demo_flash_2', sheetId: 'flache_infeau', data: { unite: 'ADE BORDJ BOU ARRERIDJ', intitule: "Flash InF'Eau N° 02/2026", theme: 'مشاركة رافعي العدادات للوحدة في فعاليات الطبعة الأولى للماراتون الوطني', date: '2026-07-04', numero: 'N° 02/2026', observation: '' } }
-      ];
-      demo.forEach((item) => saveRecordToStore(item));
-      if (notify) showToast('تمت تعبئة البيانات النموذجية بنجاح.', 'success');
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { canExport }, { merge: true });
+      showToast(canExport ? 'تم منح صلاحية الطباعة والتحميل للمستخدم.' : 'تم تقييد المستخدم بالإدخال فقط.', 'success');
     };
 
     function getDefaultFormDate() {
@@ -1733,13 +1780,14 @@
           { key: 'date', label: 'التاريخ (Date)', type: 'date', defaultVal: today, required: true },
           { key: 'heure', label: 'التوقيت (Heure)', type: 'time', defaultVal: new Date().toTimeString().slice(0, 5) },
           { key: 'ref_num', label: 'رقم الشكوى (N°)', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
-          { key: 'canal_rec', label: 'مصدر الشكوى', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
+          { key: 'centre', label: 'مركز التوزيع (Centre)', type: 'select', options: Object.keys(BBA_CENTRES_MAP), required: true },
+          { key: 'commune', label: 'البلدية (Commune)', type: 'select', options: BBA_CENTRES_MAP['مركز توزيع برج بوعريريج (Centre BBA)'], required: true },
+          { key: 'adresse', label: 'الحي / العنوان الدقيق', type: 'text', listId: 'bbaQuartiersList', placeholder: 'اختر أو اكتب اسم الحي...', required: true },
           { key: 'plaignant', label: 'اسم المواطن / المشتكي', type: 'text', required: true },
-          { key: 'telephone', label: 'رقم الهاتف', type: 'text', required: true },
-          { key: 'commune', label: 'البلدية / المركز', type: 'text', defaultVal: 'برج بوعريريج', required: true },
-          { key: 'adresse', label: 'الحي / العنوان الدقيق', type: 'text', required: true },
-          { key: 'type_rec', label: 'نوع الشكوى', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
-          { key: 'service', label: 'المصلحة / الفرقة المعنية', type: 'text', defaultVal: 'التوزيع والصيانة' },
+          { key: 'telephone', label: 'رقم الهاتف (اختياري)', type: 'text', placeholder: '06 / 07 / 05... (اختياري)', required: false },
+          { key: 'canal_rec', label: 'مصدر الشكوى', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
+          { key: 'type_rec', label: 'طبيعة / نوع الشكوى', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
+          { key: 'service', label: 'الفرقة / المصلحة المعنية', type: 'text', defaultVal: 'فرقة التوزيع والصيانة' },
           { key: 'statut', label: 'حالة المعالجة', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة للفرقة)'], required: true },
           { key: 'date_traitement', label: 'تاريخ المعالجة', type: 'date' },
           { key: 'observation', label: 'ملاحظات وتفاصيل التدخل', type: 'text', span3: true }
@@ -1845,21 +1893,39 @@
       }
 
       const fields = getSheetFieldDefinitions(sheetId);
-      container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      const selectedCentre = editData?.centre || Object.keys(BBA_CENTRES_MAP)[0];
+      const centreCommunes = BBA_CENTRES_MAP[selectedCentre] || BBA_CENTRES_MAP[Object.keys(BBA_CENTRES_MAP)[0]];
+
+      container.innerHTML = `
+        <datalist id="bbaQuartiersList">
+          ${BBA_COMMON_QUARTIERS.map((q) => `<option value="${escapeHtml(q)}"></option>`).join('')}
+        </datalist>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         ${fields.map((f) => {
           const val = editData ? (editData[f.key] ?? '') : (f.defaultVal ?? '');
           const lbl = getColDisplayLabel(sheetId, f.key, f.label);
+          let opts = f.options || [];
+          if (sheetId === 'registre_reclamations' && f.key === 'commune') {
+            opts = centreCommunes.includes(val) || !val ? centreCommunes : [val, ...centreCommunes];
+          }
+          const onChangeAttr = (sheetId === 'registre_reclamations' && f.key === 'centre')
+            ? `onchange="onReclamationCentreChange(this.value)"`
+            : '';
+          const listAttr = f.listId ? `list="${f.listId}"` : '';
+          const phAttr = f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : '';
           const inputHtml = f.type === 'select'
-            ? `<select id="f_${f.key}" class="w-full rounded-xl border px-3 py-2 text-xs font-bold">${(f.options || []).map((o) => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`
-            : `<input type="${f.type || 'text'}" id="f_${f.key}" value="${escapeHtml(String(val))}" ${f.required ? 'required' : ''} class="w-full rounded-xl border px-3 py-2 text-xs font-semibold" />`;
-          return `<div class="${f.span3 ? 'sm:col-span-3' : f.span2 ? 'sm:col-span-2' : ''}"><label class="block text-xs font-bold mb-1">${escapeHtml(lbl)}</label>${inputHtml}</div>`;
+            ? `<select id="f_${f.key}" ${onChangeAttr} class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">${opts.map((o) => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`
+            : `<input type="${f.type || 'text'}" id="f_${f.key}" ${listAttr} ${phAttr} value="${escapeHtml(String(val))}" ${f.required ? 'required' : ''} class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />`;
+          return `<div class="${f.span3 ? 'sm:col-span-3' : f.span2 ? 'sm:col-span-2' : ''}"><label class="block text-xs font-bold mb-1">${escapeHtml(lbl)} ${f.required ? '<span class="text-rose-500">*</span>' : ''}</label>${inputHtml}</div>`;
         }).join('')}
       </div>`;
     }
 
-    window.toggleFormBody = function () {
-      isFormCollapsed = !isFormCollapsed;
-      document.getElementById('dynamicEntryForm').classList.toggle('hidden', isFormCollapsed);
+    window.onReclamationCentreChange = function (centreName) {
+      const commSelect = document.getElementById('f_commune');
+      if (!commSelect) return;
+      const communes = BBA_CENTRES_MAP[centreName] || ['برج بوعريريج'];
+      commSelect.innerHTML = communes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     };
 
     window.resetFormState = function () {
@@ -1894,6 +1960,13 @@
       if (!rec) return;
       editingId = id;
       buildDynamicForm(rec.sheetId, rec.data);
+    };
+
+    window.toggleFormBody = function () {
+      isFormCollapsed = !isFormCollapsed;
+      document.getElementById('dynamicEntryForm')?.classList.toggle('hidden', isFormCollapsed);
+      const btn = document.getElementById('btnToggleFormBody');
+      if (btn) btn.textContent = isFormCollapsed ? 'إظهار النموذج' : 'طي النموذج';
     };
 
     // ==================== TABLE RENDERERS (WITH EMPTY MONTH STRUCTURE) ====================
@@ -1959,105 +2032,6 @@
       showToast(isDone ? 'تمت إعادة الشكوى إلى قيد المعالجة.' : 'تم تأكيد معالجة الشكوى بنجاح!', 'success');
     };
 
-    function renderRegistreReclamationsTable(container, sheet) {
-      const list = filterByDateAndKeyword(sheet.id, true);
-      const fields = getSheetFieldDefinitions(sheet.id);
-      const total = list.length;
-      const traitees = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
-      const enCours = list.filter((r) => (r.data?.statut || '').includes('En cours')).length;
-      const transmises = list.filter((r) => (r.data?.statut || '').includes('Transmise')).length;
-      const rate = total > 0 ? ((traitees / total) * 100).toFixed(1) : '0.0';
-
-      const kpiStrip = document.getElementById('reclamationsKpiStrip');
-      if (kpiStrip) {
-        kpiStrip.innerHTML = `
-          <div class="kpi-card"><div class="kpi-icon bg-sky-100 text-[#108bca]">📋</div><div><div class="kpi-label">إجمالي الشكاوى المسجلة</div><div class="kpi-value">${total}</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-emerald-100 text-emerald-700">✅</div><div><div class="kpi-label">الشكاوى المعالجة</div><div class="kpi-value text-emerald-700">${traitees}</div><div class="kpi-hint">نسبة المعالجة: ${rate}%</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-amber-100 text-amber-700">⏳</div><div><div class="kpi-label">قيد المعالجة</div><div class="kpi-value text-amber-600">${enCours}</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-indigo-100 text-indigo-700">🚚</div><div><div class="kpi-label">محالة للفرق التقنية</div><div class="kpi-value text-indigo-700">${transmises}</div></div></div>
-        `;
-      }
-
-      container.innerHTML = `
-        <table class="excel-grid text-xs" dir="rtl">
-          <thead>
-            <tr class="bg-[#108bca] text-white font-extrabold">
-              <th class="p-2 text-center">#</th>
-              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
-              <th class="no-print p-2.5 text-center">إجراءات</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
-              const st = r.data?.statut || '';
-              const badgeCls = st.includes('Traitée')
-                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                : st.includes('Transmise')
-                  ? 'bg-indigo-100 text-indigo-800 border-indigo-300'
-                  : 'bg-amber-100 text-amber-900 border-amber-300';
-              return `
-                <tr>
-                  <td class="p-2 text-center font-extrabold text-slate-600">${idx + 1}</td>
-                  ${fields.map((f) => {
-                    const val = String(r.data?.[f.key] ?? '');
-                    if (f.key === 'statut') {
-                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" title="انقر لتغيير الحالة" class="px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${badgeCls}">${escapeHtml(val)}</button></td>`;
-                    }
-                    if (f.key === 'ref_num') {
-                      return `<td class="p-2 text-center font-extrabold text-[#0b6ea1]" dir="ltr">${escapeHtml(val)}</td>`;
-                    }
-                    return `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(val)}</td>`;
-                  }).join('')}
-                  <td class="no-print p-2 text-center whitespace-nowrap">
-                    <button type="button" onclick="editRecord('${r.id}')" title="تعديل" class="p-1 bg-sky-50 rounded">✏️</button>
-                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" title="حذف" class="p-1 bg-rose-50 rounded">🗑️</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-          <tfoot>
-            <tr class="bg-[#e6f4fb] font-extrabold">
-              <td colspan="${fields.length + 2}" class="p-2.5 text-center">
-                المجموع الكلي للشكاوى : ${total} | المعالجة : ${traitees} (${rate}%) | قيد المعالجة : ${enCours}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      `;
-    }
-
-    function renderGenericOfficialTable(container, sheet) {
-      const list = filterByDateAndKeyword(sheet.id, true);
-      const fields = getSheetFieldDefinitions(sheet.id);
-      container.innerHTML = `
-        <table class="excel-grid text-xs" dir="ltr">
-          <thead>
-            <tr class="bg-[#108bca] text-white font-extrabold">
-              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
-              <th class="no-print p-2.5 text-center">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 1) : list.map((r) => `
-              <tr>
-                ${fields.map((f) => `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
-                <td class="no-print p-2 text-center whitespace-nowrap">
-                  <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
-                  <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-          <tfoot>
-            <tr class="bg-[#e6f4fb] font-extrabold">
-              <td colspan="${fields.length + 1}" class="p-2.5 text-center">TOTAL (${escapeHtml(sheet.excelName)}) : ${list.length}</td>
-            </tr>
-          </tfoot>
-        </table>
-      `;
-    }
-
     function renderBilanCatoTable(container) {
       const list = filterByDateAndKeyword('bilan_cato', true);
       const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
@@ -2069,58 +2043,63 @@
       const totalReg = keys.reduce((s, k) => s + regTotals[k], 0);
       const totalTrt = keys.reduce((s, k) => s + trtTotals[k], 0);
       const rate = totalReg > 0 ? ((totalTrt / totalReg) * 100).toFixed(1) : '0.0';
+      const obsCombined = list.map((r) => r.data.observation).filter(Boolean).join(' | ');
 
       container.innerHTML = `
         <table class="excel-grid text-xs sm:text-sm" dir="ltr">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th rowspan="2" class="p-2.5">Unité</th>
-              <th colspan="4" class="p-2">Réclamation technique</th>
-              <th colspan="4" class="p-2">Doléance Commerciale</th>
+              <th rowspan="2" class="p-2.5 text-center w-44">Unité</th>
+              <th colspan="4" class="p-2 text-center">Réclamation technique</th>
+              <th colspan="4" class="p-2 text-center">Doléance Commerciale</th>
+              <th rowspan="2" class="p-2.5 text-center">Observation</th>
             </tr>
             <tr class="bg-[#0b6ea1] text-white font-bold text-xs">
-              <th>Fuite</th><th>Manque d'eau</th><th>Qualité</th><th>Divers</th>
-              <th>Surfacturation</th><th>Erreur index</th><th>Absence facture</th><th>Divers</th>
+              <th class="p-2">Fuite</th><th class="p-2">Manque d'eau</th><th class="p-2">Qualité</th><th class="p-2">Divers</th>
+              <th class="p-2">Surfacturation</th><th class="p-2">Erreur index</th><th class="p-2">Absence facture</th><th class="p-2">Divers</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td class="p-2 font-extrabold bg-slate-50">Nombre enregistré</td>${keys.map((k) => `<td class="p-2 text-center font-extrabold">${regTotals[k]}</td>`).join('')}</tr>
-            <tr class="bg-emerald-50/40"><td class="p-2 font-extrabold">Nombre traité</td>${keys.map((k) => `<td class="p-2 text-center font-extrabold text-emerald-800">${trtTotals[k]}</td>`).join('')}</tr>
+            <tr class="bg-white font-bold">
+              <td class="p-2.5 font-extrabold bg-slate-50">Nombre enregistré</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold">${regTotals[k]}</td>`).join('')}
+              <td rowspan="3" class="p-2.5 text-right align-top text-xs" dir="rtl">${escapeHtml(obsCombined || '—')}</td>
+            </tr>
+            <tr class="bg-emerald-50/40 font-bold">
+              <td class="p-2.5 font-extrabold bg-emerald-50">Nombre traité</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold text-emerald-800">${trtTotals[k]}</td>`).join('')}
+            </tr>
             <tr class="bg-[#e6f4fb] font-extrabold">
-              <td class="p-2">Total</td>
-              <td colspan="4" class="p-2 text-center">Enregistrées : ${totalReg}</td>
-              <td colspan="4" class="p-2 text-center text-emerald-800">Traitées : ${totalTrt} (${rate}%)</td>
+              <td class="p-2.5 text-[#0b6ea1]">Total</td>
+              <td colspan="4" class="p-2.5 text-center">Enregistrées : ${totalReg}</td>
+              <td colspan="4" class="p-2.5 text-center text-emerald-800">Traitées : ${totalTrt} (${rate}%)</td>
             </tr>
           </tbody>
         </table>
       `;
-
-      document.getElementById('catoDailyCountBadge').textContent = `${list.length} تسجيل`;
-      document.getElementById('catoDailyLogTableContainer').innerHTML = `
-        <table class="excel-grid text-xs">
-          <thead><tr class="bg-slate-700 text-white"><th class="p-2">التاريخ</th><th class="p-2">المسجل</th><th class="p-2">المعالج</th><th class="p-2">ملاحظة</th><th class="p-2">إجراء</th></tr></thead>
-          <tbody>
-            ${list.length === 0 ? renderEmptyMonthStructuredRow(5) : list.map((r) => `
-              <tr>
-                <td class="p-2 text-center font-bold">${r.data.date}</td>
-                <td class="p-2 text-center font-bold">${keys.reduce((s, k) => s + Number(r.data[`reg_${k}`] || 0), 0)}</td>
-                <td class="p-2 text-center font-bold text-emerald-700">${keys.reduce((s, k) => s + Number(r.data[`trt_${k}`] || 0), 0)}</td>
-                <td class="p-2">${escapeHtml(r.data.observation || '')}</td>
-                <td class="p-2 text-center"><button onclick="editRecord('${r.id}')">✏️</button> <button onclick="confirmDeleteRecord('${r.id}')">🗑️</button></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      `;
+      const logBox = document.getElementById('catoDailyLogTableContainer');
+      const badge = document.getElementById('catoDailyCountBadge');
+      if (badge) badge.textContent = `${list.length} يوم`;
+      if (logBox) {
+        logBox.innerHTML = list.map((r, i) => `
+          <div class="flex items-center justify-between border-b p-2 text-xs">
+            <span class="font-bold">${i + 1}. ${r.data.date} — ${escapeHtml(r.data.observation || '')}</span>
+            <div class="flex gap-1">
+              <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+              <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
     }
 
     function renderBilanTrimestTable(container) {
       const year = document.getElementById('trimestYearSelect')?.value || '2026';
-      const catoYearRecords = records.filter((r) => r.sheetId === 'bilan_cato' && (r.data?.date || '').startsWith(year));
+      const catoYear = records.filter((r) => r.sheetId === 'bilan_cato' && (r.data?.date || '').startsWith(year));
       const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
-      const monthlyData = MONTHS_FR.map((m) => {
+      const monthly = MONTHS_FR.map((m) => {
         const ym = `${year}-${m.num}`;
-        const mRecs = catoYearRecords.filter((r) => (r.data?.date || '').startsWith(ym));
+        const mRecs = catoYear.filter((r) => (r.data?.date || '').startsWith(ym));
         const vals = {};
         let enr = 0, trt = 0;
         keys.forEach((k) => {
@@ -2130,195 +2109,75 @@
         });
         return { ...m, ym, enr, trt, vals };
       });
+      let rowsHtml = '';
+      for (let q = 1; q <= 4; q++) {
+        const qSlice = monthly.filter((m) => m.q === q);
+        qSlice.forEach((m) => {
+          rowsHtml += `<tr><td class="p-2 font-bold">${m.name}</td><td class="p-2 text-center font-bold">${m.enr}</td><td class="p-2 text-center font-bold">${m.trt}</td>${keys.map((k) => `<td class="p-2 text-center">${m.vals[k]}</td>`).join('')}<td class="p-1"><input type="text" value="${escapeHtml(monthObsMap[m.ym] || '')}" onchange="saveMonthObs('${m.ym}', this.value)" class="w-full text-xs border-b" /></td></tr>`;
+        });
+        const qEnr = qSlice.reduce((s, m) => s + m.enr, 0);
+        const qTrt = qSlice.reduce((s, m) => s + m.trt, 0);
+        rowsHtml += `<tr class="bg-[#e6f4fb] font-extrabold"><td class="p-2">Total T${q}</td><td class="p-2 text-center">${qEnr}</td><td class="p-2 text-center">${qTrt}</td>${keys.map((k) => `<td class="p-2 text-center">${qSlice.reduce((s, m) => s + m.vals[k], 0)}</td>`).join('')}<td></td></tr>`;
+      }
+      container.innerHTML = `<table class="excel-grid text-xs" dir="ltr"><thead><tr class="bg-[#108bca] text-white font-extrabold"><th class="p-2">Période</th><th class="p-2">Enregistré</th><th class="p-2">Traité</th><th class="p-2">Fuite</th><th class="p-2">Manque</th><th class="p-2">Qualité</th><th class="p-2">Div.Tech</th><th class="p-2">Surfact</th><th class="p-2">Index</th><th class="p-2">Abs.Fact</th><th class="p-2">Div.Comm</th><th class="p-2">Obs</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }
 
+    function renderGenericOfficialTable(container, sheet) {
+      const list = filterByDateAndKeyword(sheet.id, true);
+      const fields = getSheetFieldDefinitions(sheet.id);
       container.innerHTML = `
         <table class="excel-grid text-xs" dir="ltr">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th>Période</th><th>Enregistré</th><th>Traité</th>
-              <th>Fuite</th><th>Manque</th><th>Qualité</th><th>Divers T</th>
-              <th>Surfact</th><th>Index</th><th>Abs Fact</th><th>Divers C</th>
+              <th class="p-2 text-center">#</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">Actions</th>
             </tr>
           </thead>
           <tbody>
-            ${monthlyData.map((m) => `
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => `
               <tr>
-                <td class="p-2 font-bold">${m.name}</td>
-                <td class="p-2 text-center font-bold">${m.enr}</td>
-                <td class="p-2 text-center font-bold text-emerald-700">${m.trt}</td>
-                ${keys.map((k) => `<td class="p-2 text-center">${m.vals[k]}</td>`).join('')}
+                <td class="p-2 text-center font-bold">${idx + 1}</td>
+                ${fields.map((f) => `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
+                <td class="no-print p-2 text-center whitespace-nowrap">
+                  <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+                  <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+                </td>
               </tr>
             `).join('')}
           </tbody>
+          <tfoot>
+            <tr class="bg-[#e6f4fb] font-extrabold">
+              <td colspan="${fields.length + 2}" class="p-2.5 text-center">TOTAL : ${list.length}</td>
+            </tr>
+          </tfoot>
         </table>
       `;
     }
 
-    // ==================== INLINE MONTH EXCEL & EXPORT FORMATS ====================
     window.toggleMonthlyInlineExcelMode = function () {
       if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
       isMonthlyInlineExcelActive = !isMonthlyInlineExcelActive;
-      document.getElementById('officialTableContainer').classList.toggle('hidden', isMonthlyInlineExcelActive);
-      document.getElementById('monthlyInlineExcelBox').classList.toggle('hidden', !isMonthlyInlineExcelActive);
-      if (isMonthlyInlineExcelActive) {
-        const fields = getSheetFieldDefinitions(activeSheetId);
-        const list = filterByDateAndKeyword(activeSheetId, false);
-        const anchorDate = getActiveMonthAnchorDate();
-        inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: fields.map((f) => String(r.data?.[f.key] ?? '')) }));
-        while (inlineMonthMatrix.length < 8) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchorDate : '')) });
-        document.getElementById('monthlyInlineExcelTable').innerHTML = `
-          <thead><tr class="bg-[#108bca] text-white">${fields.map((f) => `<th class="p-2">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
-          <tbody>${inlineMonthMatrix.map((row, rIdx) => `<tr>${fields.map((f, cIdx) => `<td><input type="text" value="${escapeHtml(row.cells[cIdx] ?? '')}" oninput="inlineMonthMatrix[${rIdx}].cells[${cIdx}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>
-        `;
+      const box = document.getElementById('monthlyInlineExcelBox');
+      const tblWrap = document.getElementById('officialTableContainer');
+      if (!isMonthlyInlineExcelActive) {
+        box?.classList.add('hidden');
+        tblWrap?.classList.remove('hidden');
+        renderActiveWorkspace();
+        return;
       }
-    };
-
-    window.addInlineMonthExcelRow = function () {
+      tblWrap?.classList.add('hidden');
+      box?.classList.remove('hidden');
       const fields = getSheetFieldDefinitions(activeSheetId);
-      inlineMonthMatrix.push({ id: null, cells: fields.map(() => '') });
-      isMonthlyInlineExcelActive = false;
-      toggleMonthlyInlineExcelMode();
+      const list = filterByDateAndKeyword(activeSheetId, false);
+      const anchor = getActiveMonthAnchorDate();
+      inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: fields.map((f) => String(r.data?.[f.key] ?? '')) }));
+      while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      document.getElementById('monthlyInlineExcelTable').innerHTML = `
+        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>
+      `;
     };
-
-    window.saveInlineMonthExcelRows = function () {
-      if (!activeSheetId) return;
-      const fields = getSheetFieldDefinitions(activeSheetId);
-      const anchorDate = getActiveMonthAnchorDate();
-      let savedCount = 0;
-      inlineMonthMatrix.forEach((rowObj, idx) => {
-        const hasVal = rowObj.cells.some((val, cIdx) => fields[cIdx]?.key !== 'date' && String(val || '').trim() !== '');
-        if (!hasVal) return;
-        const dataObj = {};
-        fields.forEach((f, cIdx) => {
-          const raw = String(rowObj.cells[cIdx] ?? '').trim();
-          if (f.key === 'date') dataObj.date = raw || anchorDate;
-          else if (f.type === 'number') dataObj[f.key] = Number(raw) || 0;
-          else dataObj[f.key] = raw;
-        });
-        saveRecordToStore({
-          id: rowObj.id || `m_excel_${Date.now()}_${idx}`,
-          sheetId: activeSheetId,
-          data: dataObj,
-          updatedAt: Date.now()
-        });
-        savedCount++;
-      });
-      isMonthlyInlineExcelActive = false;
-      document.getElementById('monthlyInlineExcelBox')?.classList.add('hidden');
-      document.getElementById('officialTableContainer')?.classList.remove('hidden');
-      refreshAllViews();
-      showToast(`تم حفظ ${savedCount} سجل بنجاح!`, 'success');
-    };
-
-    window.exportFullWorkbookWithFormat = function () {
-      if (typeof XLSX === 'undefined') return;
-      const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
-      const wb = XLSX.utils.book_new();
-      const periodSuffix = (globalStartDate || globalEndDate)
-        ? `${globalStartDate || 'بداية'}_إلى_${globalEndDate || 'نهاية'}`
-        : getTodayStr();
-
-      getAllSheetsMeta().forEach((s) => {
-        const filteredRows = s.id === 'bilan_trimest'
-          ? filterByDateAndKeyword('bilan_cato', false).map((r) => r.data)
-          : filterByDateAndKeyword(s.id, false).map((r) => r.data);
-        const ws = XLSX.utils.json_to_sheet(filteredRows.length ? filteredRows : [{ Periode: getFormattedPeriodLabel(), Etat: 'Néant' }]);
-        XLSX.utils.book_append_sheet(wb, ws, s.excelName.slice(0, 31));
-      });
-      XLSX.writeFile(wb, `الحصيلة_الكاملة_ADE_BBA_${periodSuffix}.${fmt}`, { bookType: fmt });
-      showToast(`تم تصدير مصنف (${fmt.toUpperCase()}) شامل لجميع الصفحات للفترة المحددة!`, 'success');
-    };
-
-    window.exportSingleSheetWithChosenFormat = function () {
-      if (!activeSheetId || typeof XLSX === 'undefined') return;
-      const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
-      const meta = getAllSheetsMeta().find((s) => s.id === activeSheetId);
-      const table = document.querySelector('#officialTableContainer table');
-      if (!table) return;
-      const wb = XLSX.utils.table_to_book(table, { sheet: (meta?.excelName || activeSheetId).slice(0, 31) });
-      XLSX.writeFile(wb, `ADE_BBA_${activeSheetId}_${getTodayStr()}.${fmt}`, { bookType: fmt });
-      showToast(`تم تصدير الجدول بصيغة .${fmt} بنجاح!`, 'success');
-    };
-
-    window.importWorkbookXLSX = function (event) {
-      const file = event.target.files?.[0];
-      if (!file || typeof XLSX === 'undefined') return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-          let count = 0;
-          wb.SheetNames.forEach((name) => {
-            const lower = name.toLowerCase();
-            let targetId = null;
-            if (lower.includes('cato')) targetId = 'bilan_cato';
-            else if (lower.includes('radio')) targetId = 'radio_tv';
-            else if (lower.includes('veille')) targetId = 'veille_presse';
-            else if (lower.includes('facebook')) targetId = 'facebook';
-            else if (lower.includes('flache') || lower.includes('flash')) targetId = 'flache_infeau';
-            else if (lower.includes('comm')) targetId = 'comm_presse';
-            else if (lower.includes('assoc')) targetId = 'associations';
-            else if (lower.includes('youtube')) targetId = 'youtube';
-            if (!targetId) return;
-            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
-            rows.forEach((row) => {
-              if (row.date) {
-                saveRecordToStore({ id: `imp_${Date.now()}_${count}`, sheetId: targetId, data: row });
-                count++;
-              }
-            });
-          });
-          showToast(`تم استيراد ${count} سجل بنجاح.`, 'success');
-        } catch (_) {
-          showToast('تعذر قراءة ملف Excel.', 'error');
-        }
-      };
-      reader.readAsArrayBuffer(file);
-      event.target.value = '';
-    };
-
-    window.openControlRoom = function () {
-      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
-      const opts = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
-      const dSel = document.getElementById('designerSheetSelect');
-      const aSel = document.getElementById('adminTargetSheetSelect');
-      if (dSel) dSel.innerHTML = opts;
-      if (aSel) aSel.innerHTML = opts;
-      const fbInp = document.getElementById('firebaseConfigInput');
-      if (fbInp) fbInp.value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-      const linkDisp = document.getElementById('workersShareUrlDisplay');
-      if (linkDisp) linkDisp.textContent = getWorkersReclamationsUrl();
-      loadSheetDesignerConfig();
-      renderAdminSheetFieldsList();
-      renderUsersApprovalTable();
-      loadGlobalPlatformSettingsForm();
-      switchControlTab('schema');
-      document.getElementById('controlRoomModal')?.classList.remove('hidden');
-    };
-
-    window.closeControlRoom = function () {
-      document.getElementById('controlRoomModal')?.classList.add('hidden');
-    };
-
-    window.switchControlTab = function (tab) {
-      ['schema', 'users', 'globalSettings', 'cloud'].forEach((t) => {
-        const el = document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        if (el) el.classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        if (btn) btn.className = t === tab ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
-      });
-    };
-
-    function loadGlobalPlatformSettingsForm() {
-      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-      setVal('ctrlOrgNameAr', adminConfig.orgNameAr || 'المؤسسة العمومية الجزائرية للمياه');
-      setVal('ctrlUnitNameAr', adminConfig.unitNameAr || 'وحدة برج بوعريريج');
-      setVal('ctrlZoneNameAr', adminConfig.zoneNameAr || 'منطقة سطيف');
-      setVal('ctrlUnitNameFr', adminConfig.unitNameFr || 'ADE BORDJ BOU ARRERIDJ');
-      setVal('ctrlGreenPhone', adminConfig.greenPhone || '1593');
-      setVal('ctrlFbFollowers', adminConfig.fbTotalFollowers || 16631);
-    }
-
     window.saveGlobalPlatformSettings = function () {
       const getVal = (id) => document.getElementById(id)?.value.trim() || '';
       adminConfig.orgNameAr = getVal('ctrlOrgNameAr') || adminConfig.orgNameAr;
@@ -2328,304 +2187,8 @@
       adminConfig.greenPhone = getVal('ctrlGreenPhone') || adminConfig.greenPhone;
       adminConfig.fbTotalFollowers = Number(document.getElementById('ctrlFbFollowers')?.value || 16631);
       persistLocalCache();
-      renderFlashInfeauPreview();
       refreshAllViews();
       showToast('تم حفظ وتطبيق الإعدادات الشاملة للمنصة بنجاح!', 'success');
-    };
-
-    window.loadSheetDesignerConfig = function () {
-      const sheetId = document.getElementById('designerSheetSelect')?.value;
-      if (!sheetId) return;
-      const design = adminConfig.sheetDesigns?.[sheetId] || {};
-      document.getElementById('designerHeaderBgColor').value = design.headerBg || '#108bca';
-      document.getElementById('designerHeaderTextColor').value = design.headerText || '#ffffff';
-      document.getElementById('designerFontSize').value = design.fontSize || '12';
-      document.getElementById('designerDir').value = design.dir || 'ltr';
-      const fields = getSheetFieldDefinitions(sheetId);
-      document.getElementById('designerColumnsEditorList').innerHTML = fields.map((f) => `
-        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded border text-xs">
-          <span class="font-mono text-slate-400">${escapeHtml(f.key)}</span>
-          <input type="text" data-col-key="${escapeHtml(f.key)}" value="${escapeHtml(getColDisplayLabel(sheetId, f.key, f.label))}" class="designer-col-input flex-1 rounded border px-2 py-1 font-bold" />
-        </div>
-      `).join('');
-    };
-
-    window.saveAndApproveSheetDesigner = function () {
-      const sheetId = document.getElementById('designerSheetSelect')?.value;
-      if (!sheetId) return;
-      const colLabels = {};
-      document.querySelectorAll('.designer-col-input').forEach((inp) => {
-        colLabels[inp.dataset.colKey] = inp.value.trim();
-      });
-      adminConfig.sheetDesigns = adminConfig.sheetDesigns || {};
-      adminConfig.sheetDesigns[sheetId] = {
-        headerBg: document.getElementById('designerHeaderBgColor').value,
-        headerText: document.getElementById('designerHeaderTextColor').value,
-        fontSize: document.getElementById('designerFontSize').value,
-        dir: document.getElementById('designerDir').value,
-        colLabels
-      };
-      persistLocalCache();
-      if (activeSheetId === sheetId) renderActiveWorkspace();
-      showToast('تم اعتماد التصميم الرسمي للجدول بنجاح!', 'success');
-    };
-
-    window.resetSheetDesignerDefaults = function () {
-      const sheetId = document.getElementById('designerSheetSelect')?.value;
-      if (!sheetId || !adminConfig.sheetDesigns) return;
-      delete adminConfig.sheetDesigns[sheetId];
-      persistLocalCache();
-      loadSheetDesignerConfig();
-      if (activeSheetId === sheetId) renderActiveWorkspace();
-      showToast('تمت استعادة التصميم الافتراضي.', 'info');
-    };
-
-    window.downloadModelTemplateXLSX = function () {
-      if (typeof XLSX === 'undefined') return;
-      const sheetId = document.getElementById('designerSheetSelect')?.value;
-      const fields = getSheetFieldDefinitions(sheetId);
-      const headers = fields.map((f) => getColDisplayLabel(sheetId, f.key, f.label));
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers]), 'Template');
-      XLSX.writeFile(wb, `Template_${sheetId}_${getTodayStr()}.xlsx`);
-    };
-
-    window.renderAdminSheetFieldsList = function () {
-      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
-      const list = adminConfig.customFields?.[sheetId] || [];
-      const box = document.getElementById('adminCustomFieldsList');
-      if (!box) return;
-      box.innerHTML = list.map((f, idx) => `
-        <div class="flex justify-between bg-white px-3 py-1 rounded border">
-          <span>${escapeHtml(f.label)}</span>
-          <button type="button" onclick="adminConfig.customFields['${sheetId}'].splice(${idx},1);persistLocalCache();renderAdminSheetFieldsList();" class="text-rose-600 font-bold">حذف</button>
-        </div>
-      `).join('');
-    };
-
-    window.addCustomFieldToSheet = function () {
-      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
-      const label = document.getElementById('newFieldLabel')?.value.trim();
-      const type = document.getElementById('newFieldType')?.value || 'text';
-      if (!sheetId || !label) return;
-      adminConfig.customFields = adminConfig.customFields || {};
-      adminConfig.customFields[sheetId] = adminConfig.customFields[sheetId] || [];
-      adminConfig.customFields[sheetId].push({ key: `custom_${Date.now()}`, label, type });
-      persistLocalCache();
-      document.getElementById('newFieldLabel').value = '';
-      renderAdminSheetFieldsList();
-      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
-      showToast('تمت إضافة العمود بنجاح.', 'success');
-    };
-
-    // ==================== WORD BILAN EDITOR (.DOC) — FULL 6 AXES ====================
-    function formatArabicDateLabel(isoDate) {
-      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '';
-      const [y, m, d] = isoDate.split('-');
-      return `${d} ${MONTHS_AR_NAMES[m] || m} ${y}`;
-    }
-
-    function padTwoDigits(n) {
-      return String(n).padStart(2, '0');
-    }
-
-    function getMonthsSequenceInRange(startIso, endIso) {
-      const start = startIso || '2026-01-01';
-      const end = endIso || '2026-06-30';
-      const [sy, sm] = start.split('-').map(Number);
-      const [ey, em] = end.split('-').map(Number);
-      const list = [];
-      let y = sy, m = sm, guard = 0;
-      while ((y < ey || (y === ey && m <= em)) && guard < 36) {
-        const mm = String(m).padStart(2, '0');
-        list.push({ ym: `${y}-${mm}`, label: `${MONTHS_AR_NAMES[mm]} ${y}` });
-        m++;
-        if (m > 12) { m = 1; y++; }
-        guard++;
-      }
-      return list;
-    }
-
-    window.openWordBilanModal = function () {
-      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
-      document.getElementById('wordStartDate').value = globalStartDate || `${yr}-01-01`;
-      document.getElementById('wordEndDate').value = globalEndDate || `${yr}-06-30`;
-      document.getElementById('wordFbTotalFollowers').value = adminConfig.fbTotalFollowers || 16631;
-      renderWordBilanPreview();
-      document.getElementById('wordBilanModal').classList.remove('hidden');
-    };
-
-    window.closeWordBilanModal = function () { document.getElementById('wordBilanModal').classList.add('hidden'); };
-    window.setWordDefaultFirstSemester = function () {
-      const yr = (document.getElementById('wordStartDate').value || getTodayStr()).slice(0, 4) || '2026';
-      document.getElementById('wordStartDate').value = `${yr}-01-01`;
-      document.getElementById('wordEndDate').value = `${yr}-06-30`;
-      renderWordBilanPreview();
-    };
-
-    window.execWordRichCmd = function (cmd, val = null) {
-      document.getElementById('wordBilanPreviewBox')?.focus();
-      document.execCommand(cmd, false, val);
-    };
-
-    window.renderWordBilanPreview = function () {
-      const start = document.getElementById('wordStartDate')?.value || '2026-01-01';
-      const end = document.getElementById('wordEndDate')?.value || '2026-06-30';
-      const fbTotalFollowers = Number(document.getElementById('wordFbTotalFollowers')?.value || adminConfig.fbTotalFollowers || 16631);
-      adminConfig.fbTotalFollowers = fbTotalFollowers;
-      persistLocalCache();
-
-      const inRange = (sheetId) =>
-        records
-          .filter((r) => r.sheetId === sheetId)
-          .filter((r) => {
-            const d = r.data?.date || '';
-            if (start && d < start) return false;
-            if (end && d > end) return false;
-            return true;
-          })
-          .sort((a, b) => (a.data?.date || '').localeCompare(b.data?.date || ''));
-
-      const monthsSeq = getMonthsSequenceInRange(start, end);
-      const commList = inRange('comm_presse');
-      const presseList = inRange('veille_presse');
-      const posPresse = presseList.filter((r) => (r.data?.tonalite || '').toUpperCase() === 'POSITIF');
-      const negPresse = presseList.filter((r) => (r.data?.tonalite || '').toUpperCase() === 'NEGATIF');
-
-      const posPresseByMonthHtml = monthsSeq.map((m) => {
-        const items = posPresse.filter((r) => (r.data?.date || '').startsWith(m.ym));
-        const body = items.length
-          ? items.map((r) => `<p style="margin:2px 0;">${escapeHtml(r.data.organisme || '')} : ${escapeHtml(r.data.titre_page || '')}</p>`).join('')
-          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
-      }).join('');
-
-      const negPresseHtml = negPresse.length
-        ? `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">عناوين المقالات الصحفية السلبية:</p>` +
-          negPresse.map((r) => `<p style="margin:2px 0;">${escapeHtml(r.data.organisme || '')} : ${escapeHtml(r.data.titre_page || '')}</p>`).join('')
-        : '';
-
-      const flashList = inRange('flache_infeau');
-      const flashByMonthHtml = monthsSeq.map((m) => {
-        const items = flashList.filter((r) => (r.data?.date || '').startsWith(m.ym));
-        const body = items.length
-          ? items.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.theme || r.data.intitule || '')}</p>`).join('')
-          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
-      }).join('');
-
-      const radioTvList = inRange('radio_tv');
-      const radioItems = radioTvList.filter((r) => (r.data?.chaine || '').toUpperCase().includes('RADIO'));
-      const tvItems = radioTvList.filter((r) => !(r.data?.chaine || '').toUpperCase().includes('RADIO'));
-      const radioTotalPassages = radioItems.reduce((s, r) => s + Number(r.data?.passages || 1), 0);
-      const tvTotalPassages = tvItems.reduce((s, r) => s + Number(r.data?.passages || 1), 0);
-
-      const radioTitlesHtml = radioItems.length
-        ? radioItems.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.emission || '')}</p>`).join('')
-        : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-
-      const tvByMonthHtml = monthsSeq.map((m) => {
-        const items = tvItems.filter((r) => (r.data?.date || '').startsWith(m.ym));
-        const body = items.length
-          ? items.map((r) => `<p style="margin:2px 0;">تغطية قناة ${escapeHtml(r.data.chaine || '')} : ${escapeHtml(r.data.emission || '')}</p>`).join('')
-          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
-      }).join('');
-
-      const fbList = inRange('facebook');
-      const fbTitlesHtml = fbList.length
-        ? fbList.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.type_pub || '')}</p>`).join('')
-        : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-
-      const ytList = inRange('youtube');
-      const ytByMonthHtml = monthsSeq.map((m) => {
-        const items = ytList.filter((r) => (r.data?.date || '').startsWith(m.ym));
-        const body = items.length
-          ? items.map((r) => `<p style="margin:2px 0;">- ${escapeHtml(r.data.reportage || '')}</p>`).join('')
-          : `<p style="margin:2px 0;color:#64748b;">لا شيء</p>`;
-        return `<p style="margin:8px 0 2px;font-weight:bold;text-decoration:underline;">${m.label}</p>${body}`;
-      }).join('');
-
-      const catoList = inRange('bilan_cato');
-      const sumCato = (k) => catoList.reduce((s, r) => s + Number(r.data?.[k] || 0), 0);
-      const manque = sumCato('reg_manque');
-      const fuite = sumCato('reg_fuite');
-      const qualite = sumCato('reg_qualite');
-      const absFact = sumCato('reg_abs_fact');
-      const diversTech = sumCato('reg_divers_tech');
-      const diversComm = sumCato('reg_divers_comm') + sumCato('reg_surfact') + sumCato('reg_index');
-      const totalReg = manque + fuite + qualite + absFact + diversTech + diversComm;
-      const totalTrt =
-        sumCato('trt_manque') + sumCato('trt_fuite') + sumCato('trt_qualite') +
-        sumCato('trt_abs_fact') + sumCato('trt_divers_tech') + sumCato('trt_divers_comm') +
-        sumCato('trt_surfact') + sumCato('trt_index');
-
-      const endLabel = formatArabicDateLabel(end);
-      const startLabel = formatArabicDateLabel(start);
-
-      document.getElementById('wordBilanPreviewBox').innerHTML = `
-        <div style="font-family:'Cairo','Traditional Arabic','Arial',sans-serif;direction:rtl;text-align:right;line-height:1.85;color:#0f172a;">
-          <div style="text-align:center;margin-bottom:18px;border-bottom:2px solid #0f172a;padding-bottom:10px;">
-            <p style="font-size:17px;font-weight:800;margin:0;">الجزائرية للمياه وحدة برج بوعريريج</p>
-            <p style="font-size:15px;font-weight:700;margin:4px 0;">فيما يخص حصيلة نشاطات خلية الاتصال</p>
-            <p style="font-size:14px;font-weight:700;color:#0b6ea1;margin:0;">للفترة الممتدة من ${startLabel} إلى غاية ${endLabel}</p>
-          </div>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:14px 0 8px;">المحور الأول:</h3>
-          <p style="margin:3px 0;font-weight:700;">عدد البيانات الصحفية: ${padTwoDigits(commList.length)}</p>
-          <p style="margin:3px 0;font-weight:700;">المقالات الصحفية: ${padTwoDigits(presseList.length)}</p>
-          <p style="margin:3px 0;font-weight:700;">عدد المقالات الصحفية السلبية: ${padTwoDigits(negPresse.length)}</p>
-          <p style="margin:3px 0;font-weight:700;">المقالات الصحفية الإيجابية: ${padTwoDigits(posPresse.length)}</p>
-          <p style="margin:8px 0 4px;font-weight:800;">عناوين المقالات الصحفية الإيجابية:</p>
-          <div style="padding-right:12px;">${posPresseByMonthHtml}${negPresseHtml}</div>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الثاني:</h3>
-          <p style="margin:3px 0;font-weight:700;">عدد الفلاش أنفو المنجز إلى غاية: ${endLabel}</p>
-          <p style="margin:3px 0;font-weight:800;">العدد الإجمالي: ${padTwoDigits(flashList.length)}</p>
-          <p style="margin:8px 0 4px;font-weight:800;">عناوين المواضيع المتناولة:</p>
-          <div style="padding-right:12px;">${flashByMonthHtml}</div>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الثالث:</h3>
-          <p style="margin:3px 0;font-weight:800;">عدد المشاركات في الحصص الإذاعية إلى غاية ${endLabel} : ${padTwoDigits(radioTotalPassages)}</p>
-          <p style="margin:6px 0 4px;font-weight:700;">عناوين الحصص الإذاعية:</p>
-          <div style="padding-right:12px;">${radioTitlesHtml}</div>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الرابع:</h3>
-          <p style="margin:3px 0;font-weight:700;">فيما يخص المنشورات على صفحة الوحدة إلى غاية ${endLabel}</p>
-          <p style="margin:3px 0;font-weight:800;">عدد المنشورات على صفحة الوحدة خلال المدة المحددة : ${fbList.length}</p>
-          <p style="margin:6px 0 4px;font-weight:700;">العناوين:</p>
-          <div style="padding-right:12px;">${fbTitlesHtml}</div>
-          <p style="margin:8px 0 3px;font-weight:800;">عدد المشتركين أو المتابعين للصفحة إلى غاية ${endLabel} : ${fbTotalFollowers} متابع</p>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور الخامس:</h3>
-          <p style="margin:3px 0;font-weight:800;">التقارير المصورة المنجزة REPORTAGES : ${padTwoDigits(ytList.length)}</p>
-          <p style="margin:3px 0;font-weight:700;">عدد التقارير المصورة المنجزة إلى غاية ${endLabel} من طرف خلية الاتصال : ${padTwoDigits(ytList.length)} روبورتاج</p>
-          <div style="padding-right:12px;">${ytByMonthHtml}</div>
-          <p style="margin:12px 0 4px;font-weight:800;">عدد التقارير المنجزة من طرف القنوات التلفزيونية ${padTwoDigits(tvTotalPassages)} إلى غاية ${endLabel}</p>
-          <p style="margin:4px 0;font-weight:700;">العناوين:</p>
-          <div style="padding-right:12px;">${tvByMonthHtml}</div>
-
-          <h3 style="font-size:15px;font-weight:800;background:#e6f4fb;padding:5px 10px;border-right:4px solid #108bca;margin:18px 0 8px;">المحور السادس:</h3>
-          <p style="margin:3px 0;font-weight:800;">مركز الاستقبال الهاتفي العملياتي إلى غاية ${endLabel}</p>
-          <p style="margin:3px 0;">الانشغالات عن طريق الرقم الأخضر 1593 الخاص بمركز المكالمات الهاتفية فقط فهو كالتالي :</p>
-          <p style="margin:4px 0;font-weight:800;">عدد المكالمات الهاتفية المستلمة إلى غاية ${endLabel} هو : ${totalReg}</p>
-          <p style="margin:4px 0;font-weight:700;">عدد المكالمات التي تخص :</p>
-          <div style="padding-right:16px;">
-            <p style="margin:2px 0;">انقطاع المياه : ${manque}</p>
-            <p style="margin:2px 0;">التسربات : ${fuite}</p>
-            <p style="margin:2px 0;">النوعية : ${qualite}</p>
-            <p style="margin:2px 0;">غياب الفاتورة : ${absFact > 0 ? absFact : '/'}</p>
-            <p style="margin:2px 0;">شكاوى مختلفة : ${diversTech}</p>
-            <p style="margin:2px 0;">برنامج التوزيع وانشغالات تجارية : ${diversComm}</p>
-          </div>
-          <p style="margin:6px 0;font-weight:800;color:#047857;">عدد المكالمات والشكاوى المعالجة : ${totalTrt}</p>
-        </div>
-      `;
-    };
-
-    window.copyWordBilanText = function () {
-      navigator.clipboard?.writeText(document.getElementById('wordBilanPreviewBox').innerText);
-      showToast('تم نسخ النص.', 'success');
     };
 
     window.downloadOfficialWordBilan = function () {
