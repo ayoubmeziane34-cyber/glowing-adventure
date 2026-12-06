@@ -198,11 +198,11 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.5 5.4-7 9-7 12.2A7 7 0 0019 15.2C19 12 16.5 8.4 12 3z" />
           </svg>
         </div>
-        <span class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
+        <span id="gateModeBadge" class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
           🔒 منصة داخلية خاصة — وحدة برج بوعريريج
         </span>
         <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">الجزائرية للمياه — وحدة برج بوعريريج</h1>
-        <p class="text-xs text-slate-500 font-semibold">بوابة خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
+        <p id="gateSubtitleText" class="text-xs text-slate-500 font-semibold">بوابة خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
       </div>
 
       <div id="gatePendingApprovalBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-center space-y-3">
@@ -308,6 +308,9 @@
             <span>غرفة التحكم</span>
             <span id="pendingUsersBadgeCount" class="hidden bg-rose-500 text-white text-[10px] px-1.5 rounded-full">0</span>
           </button>
+          <button type="button" onclick="copyWorkersReclamationsLink()" class="admin-only-el btn btn-sm bg-amber-500 hover:bg-amber-600 text-white" title="نسخ الرابط المخصص لعمال تسجيل الشكاوى فقط">
+            <span>🔗 رابط العمال (الشكاوى)</span>
+          </button>
           <button type="button" id="btnExcelLabHeader" onclick="openExcelLabView()" class="admin-only-el btn btn-success btn-sm">ورقة Excel الحرة</button>
           <button type="button" id="btnPresentationHeader" onclick="openPresentationView()" class="admin-only-el btn btn-sm bg-indigo-600 text-white">العرض التقديمي</button>
           <button type="button" onclick="gateLogoutUser()" class="btn btn-danger btn-sm">خروج</button>
@@ -368,6 +371,9 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="copyWorkersReclamationsLink()" class="btn bg-amber-500 hover:bg-amber-600 text-white text-xs py-2.5 shadow-sm">
+                  <span>🔗 نسخ رابط سجل الشكاوى للعمال</span>
+                </button>
                 <div class="inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
                   <select id="globalExportFormatSelect" class="bg-emerald-50 text-emerald-900 font-extrabold text-xs px-2.5 py-2 border-l border-emerald-300 focus:outline-none">
                     <option value="xlsx" selected>.xlsx (Excel المعتمد)</option>
@@ -424,6 +430,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnCopyWorkersLinkInSheet" onclick="copyWorkersReclamationsLink()" class="hidden btn btn-sm bg-amber-500 hover:bg-amber-600 text-white">
+                <span>🔗 نسخ رابط العمال المباشر</span>
+              </button>
               <select id="quickSheetSwitcher" onchange="openSheet(this.value)" class="admin-only-el rounded-xl border border-slate-300 bg-[#f4f9fc] px-3 py-2 text-xs font-bold text-slate-800"></select>
 
               <button type="button" id="btnToggleMonthExcelMode" onclick="toggleMonthlyInlineExcelMode()" class="btn btn-sm bg-teal-600 text-white">
@@ -544,6 +553,9 @@
               <button type="button" id="btnModeTrimest" onclick="setSubViewMode('trimest')" class="btn btn-outline btn-sm">الحصيلة الثلاثية (Tableau trimestriel)</button>
             </div>
           </div>
+
+          <!-- Reclamations Summary Strip (Visible on registre_reclamations) -->
+          <div id="reclamationsKpiStrip" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3 no-print"></div>
 
           <!-- Official Document & Table -->
           <div class="card panel space-y-4">
@@ -810,6 +822,13 @@
 
         <!-- Tab 2: Users Approval -->
         <div id="controlTabUsers" class="hidden space-y-4">
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h5 class="text-xs sm:text-sm font-extrabold text-amber-950">🔗 الرابط المباشر المخصص لعمال مركز الاستقبال وتسجيل الشكاوى:</h5>
+              <p id="workersShareUrlDisplay" dir="ltr" class="text-xs font-mono text-[#0b6ea1] font-bold mt-1 break-all"></p>
+            </div>
+            <button type="button" onclick="copyWorkersReclamationsLink()" class="btn bg-amber-500 hover:bg-amber-600 text-white btn-sm shrink-0">نسخ الرابط للعمال</button>
+          </div>
           <div id="usersApprovalTableContainer" class="overflow-x-auto bg-white rounded-xl border border-slate-200"></div>
         </div>
 
@@ -947,6 +966,8 @@
 
     const MASTER_ADMIN_EMAIL = 'ayoubmeziane34@gmail.com';
     const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    const IS_WORKERS_LINK_MODE = ['reclamations', 'complaints', 'workers', 'cato'].includes((URL_PARAMS.get('mode') || '').toLowerCase());
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyC7fdtRQkgSIOXQ0H4J1sdVY1Oaa9OMyUs",
@@ -1118,7 +1139,7 @@
             requestedAt: new Date().toISOString()
           };
           await setDoc(userDocRef, profile);
-        } else if (master && profile.status !== 'approved') {
+        } else if (master && (profile.status !== 'approved' || profile.role !== 'admin')) {
           profile.status = 'approved';
           profile.role = 'admin';
           await setDoc(userDocRef, profile, { merge: true });
@@ -1126,31 +1147,66 @@
 
         currentUserProfile = profile;
         const isComplaintsOnly = !master && profile.role !== 'admin';
-        document.getElementById('activeRoleBannerLabel').textContent =
-          !isComplaintsOnly ? `مدير المنصة: ${profile.displayName}` : `عون سجل الشكاوى: ${profile.displayName}`;
+        const banner = document.getElementById('activeRoleBannerLabel');
+        if (banner) {
+          banner.textContent = isComplaintsOnly
+            ? `عون استقبال الشكاوى: ${profile.displayName}`
+            : `مدير المنصة: ${profile.displayName}`;
+        }
 
         if (profile.status === 'approved' || master) {
           showGateState('approved');
           attachSharedOrgCloudListener();
-          applyUserRoleViewRestrictions(isComplaintsOnly);
           if (!isComplaintsOnly) attachUsersApprovalListener();
+          applyUserRoleViewRestrictions(isComplaintsOnly);
         } else {
           showGateState('pending', `${profile.displayName} (${profile.email})`);
         }
-      } catch (_) {
+      } catch (err) {
         if (master) {
           showGateState('approved');
           attachSharedOrgCloudListener();
           applyUserRoleViewRestrictions(false);
+        } else {
+          document.getElementById('gateStatusFeedback').textContent = err?.message || String(err);
+          showGateState('login');
         }
       }
     }
 
+    function getWorkersReclamationsUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'reclamations');
+      return url.toString();
+    }
+
+    window.copyWorkersReclamationsLink = function () {
+      const link = getWorkersReclamationsUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          showToast('تم نسخ رابط سجل الشكاوى المخصص للعمال بنجاح!', 'success');
+        }).catch(() => fallbackCopyText(link));
+      } else {
+        fallbackCopyText(link);
+      }
+    };
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('تم نسخ رابط سجل الشكاوى المخصص للعمال بنجاح!', 'success');
+    }
+
     function applyUserRoleViewRestrictions(isComplaintsOnly) {
+      const lockToReclamations = isComplaintsOnly || IS_WORKERS_LINK_MODE;
       document.querySelectorAll('.admin-only-el').forEach((el) => {
-        el.classList.toggle('hidden', isComplaintsOnly);
+        el.classList.toggle('hidden', lockToReclamations);
       });
-      if (isComplaintsOnly) {
+      if (lockToReclamations) {
         openSheet('registre_reclamations');
       }
     }
@@ -1544,7 +1600,7 @@
     function renderSidebarNav() {
       const nav = document.getElementById('sidebarNav');
       if (!nav) return;
-      const isComplaintsOnly = currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin';
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
       const allSheets = isComplaintsOnly
         ? getAllSheetsMeta().filter((s) => s.id === 'registre_reclamations')
         : getAllSheetsMeta();
@@ -1615,7 +1671,7 @@
     }
 
     window.navigateHome = function () {
-      const isComplaintsOnly = currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin';
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
       if (isComplaintsOnly) { openSheet('registre_reclamations'); return; }
       activeSheetId = null; editingId = null; currentSpecialView = null; isMonthlyInlineExcelActive = false;
       closeSidebar();
@@ -1626,7 +1682,7 @@
     };
 
     window.openSheet = function (sheetId) {
-      const isComplaintsOnly = currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin';
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
       if (isComplaintsOnly && sheetId !== 'registre_reclamations') sheetId = 'registre_reclamations';
 
       const sheet = getAllSheetsMeta().find((s) => s.id === sheetId);
@@ -1637,6 +1693,11 @@
       ['homeView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
       document.getElementById('sheetView').classList.remove('hidden');
       document.getElementById('btnBackHome').classList.toggle('hidden', isComplaintsOnly);
+
+      const btnCopySheetLink = document.getElementById('btnCopyWorkersLinkInSheet');
+      if (btnCopySheetLink) {
+        btnCopySheetLink.classList.toggle('hidden', sheetId !== 'registre_reclamations' || isComplaintsOnly);
+      }
 
       document.getElementById('quickSheetSwitcher').innerHTML = getAllSheetsMeta().map((s, i) => `<option value="${s.id}" ${s.id === sheetId ? 'selected' : ''}>${i + 1}. ${escapeHtml(s.excelName)}</option>`).join('');
       document.getElementById('activeSheetIcon').textContent = sheet.icon;
@@ -1650,6 +1711,7 @@
       document.getElementById('trimestYearRow').classList.toggle('flex', isTrimest);
       document.getElementById('entryFormCard').classList.toggle('hidden', isTrimest);
       document.getElementById('catoDailyLogSection').classList.toggle('hidden', sheetId !== 'bilan_cato');
+      document.getElementById('reclamationsKpiStrip').classList.toggle('hidden', sheetId !== 'registre_reclamations');
 
       const hasSubTrimest = sheetId === 'associations' || sheetId === 'youtube';
       document.getElementById('subViewToggleBar').classList.toggle('hidden', !hasSubTrimest);
@@ -1669,13 +1731,17 @@
       const baseConfigs = {
         registre_reclamations: [
           { key: 'date', label: 'التاريخ (Date)', type: 'date', defaultVal: today, required: true },
-          { key: 'ref_num', label: 'رقم الشكوى / المرجع', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
-          { key: 'plaignant', label: 'اسم المواطن / الحي', type: 'text', required: true },
+          { key: 'heure', label: 'التوقيت (Heure)', type: 'time', defaultVal: new Date().toTimeString().slice(0, 5) },
+          { key: 'ref_num', label: 'رقم الشكوى (N°)', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'canal_rec', label: 'مصدر الشكوى', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
+          { key: 'plaignant', label: 'اسم المواطن / المشتكي', type: 'text', required: true },
+          { key: 'telephone', label: 'رقم الهاتف', type: 'text', required: true },
           { key: 'commune', label: 'البلدية / المركز', type: 'text', defaultVal: 'برج بوعريريج', required: true },
-          { key: 'type_rec', label: 'نوع الشكوى', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة)', 'Compteur / Index (عداد)', 'Assainissement / Divers (متفرقات)'], required: true },
-          { key: 'telephone', label: 'رقم الهاتف', type: 'text' },
-          { key: 'service', label: 'المصلحة المعنية', type: 'text', defaultVal: 'التوزيع والصيانة' },
-          { key: 'statut', label: 'حالة المعالجة', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة)'], required: true },
+          { key: 'adresse', label: 'الحي / العنوان الدقيق', type: 'text', required: true },
+          { key: 'type_rec', label: 'نوع الشكوى', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
+          { key: 'service', label: 'المصلحة / الفرقة المعنية', type: 'text', defaultVal: 'التوزيع والصيانة' },
+          { key: 'statut', label: 'حالة المعالجة', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة للفرقة)'], required: true },
+          { key: 'date_traitement', label: 'تاريخ المعالجة', type: 'date' },
           { key: 'observation', label: 'ملاحظات وتفاصيل التدخل', type: 'text', span3: true }
         ],
         radio_tv: [
@@ -1851,6 +1917,7 @@
       const container = document.getElementById('officialTableContainer');
       if (sheet.id === 'bilan_cato') renderBilanCatoTable(container);
       else if (sheet.id === 'bilan_trimest') renderBilanTrimestTable(container);
+      else if (sheet.id === 'registre_reclamations') renderRegistreReclamationsTable(container, sheet);
       else renderGenericOfficialTable(container, sheet);
 
       const design = adminConfig.sheetDesigns?.[sheet.id];
@@ -1870,11 +1937,95 @@
           <span class="text-xs font-extrabold">الجدول الرسمي المعتمد</span>
           <div class="flex gap-2">
             <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
+            <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
           </div>
         `;
+        const lockToReclamations = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+        if (lockToReclamations) {
+          document.querySelectorAll('#tableToolbar .admin-only-el').forEach((el) => el.classList.add('hidden'));
+        }
       }
     };
+
+    window.toggleReclamationStatusQuick = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      const cur = rec.data?.statut || '';
+      const isDone = cur.includes('Traitée');
+      rec.data.statut = isDone ? 'En cours (قيد المعالجة)' : 'Traitée (معالجة)';
+      if (!isDone && !rec.data.date_traitement) rec.data.date_traitement = getTodayStr();
+      rec.updatedAt = Date.now();
+      saveRecordToStore(rec);
+      showToast(isDone ? 'تمت إعادة الشكوى إلى قيد المعالجة.' : 'تم تأكيد معالجة الشكوى بنجاح!', 'success');
+    };
+
+    function renderRegistreReclamationsTable(container, sheet) {
+      const list = filterByDateAndKeyword(sheet.id, true);
+      const fields = getSheetFieldDefinitions(sheet.id);
+      const total = list.length;
+      const traitees = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
+      const enCours = list.filter((r) => (r.data?.statut || '').includes('En cours')).length;
+      const transmises = list.filter((r) => (r.data?.statut || '').includes('Transmise')).length;
+      const rate = total > 0 ? ((traitees / total) * 100).toFixed(1) : '0.0';
+
+      const kpiStrip = document.getElementById('reclamationsKpiStrip');
+      if (kpiStrip) {
+        kpiStrip.innerHTML = `
+          <div class="kpi-card"><div class="kpi-icon bg-sky-100 text-[#108bca]">📋</div><div><div class="kpi-label">إجمالي الشكاوى المسجلة</div><div class="kpi-value">${total}</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-emerald-100 text-emerald-700">✅</div><div><div class="kpi-label">الشكاوى المعالجة</div><div class="kpi-value text-emerald-700">${traitees}</div><div class="kpi-hint">نسبة المعالجة: ${rate}%</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-amber-100 text-amber-700">⏳</div><div><div class="kpi-label">قيد المعالجة</div><div class="kpi-value text-amber-600">${enCours}</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-indigo-100 text-indigo-700">🚚</div><div><div class="kpi-label">محالة للفرق التقنية</div><div class="kpi-value text-indigo-700">${transmises}</div></div></div>
+        `;
+      }
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs" dir="rtl">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-center">#</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
+              const st = r.data?.statut || '';
+              const badgeCls = st.includes('Traitée')
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                : st.includes('Transmise')
+                  ? 'bg-indigo-100 text-indigo-800 border-indigo-300'
+                  : 'bg-amber-100 text-amber-900 border-amber-300';
+              return `
+                <tr>
+                  <td class="p-2 text-center font-extrabold text-slate-600">${idx + 1}</td>
+                  ${fields.map((f) => {
+                    const val = String(r.data?.[f.key] ?? '');
+                    if (f.key === 'statut') {
+                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" title="انقر لتغيير الحالة" class="px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${badgeCls}">${escapeHtml(val)}</button></td>`;
+                    }
+                    if (f.key === 'ref_num') {
+                      return `<td class="p-2 text-center font-extrabold text-[#0b6ea1]" dir="ltr">${escapeHtml(val)}</td>`;
+                    }
+                    return `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(val)}</td>`;
+                  }).join('')}
+                  <td class="no-print p-2 text-center whitespace-nowrap">
+                    <button type="button" onclick="editRecord('${r.id}')" title="تعديل" class="p-1 bg-sky-50 rounded">✏️</button>
+                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" title="حذف" class="p-1 bg-rose-50 rounded">🗑️</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+          <tfoot>
+            <tr class="bg-[#e6f4fb] font-extrabold">
+              <td colspan="${fields.length + 2}" class="p-2.5 text-center">
+                المجموع الكلي للشكاوى : ${total} | المعالجة : ${traitees} (${rate}%) | قيد المعالجة : ${enCours}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
 
     function renderGenericOfficialTable(container, sheet) {
       const list = filterByDateAndKeyword(sheet.id, true);
@@ -2135,6 +2286,8 @@
       if (aSel) aSel.innerHTML = opts;
       const fbInp = document.getElementById('firebaseConfigInput');
       if (fbInp) fbInp.value = adminConfig.firebaseConfigRaw || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      const linkDisp = document.getElementById('workersShareUrlDisplay');
+      if (linkDisp) linkDisp.textContent = getWorkersReclamationsUrl();
       loadSheetDesignerConfig();
       renderAdminSheetFieldsList();
       renderUsersApprovalTable();
@@ -2688,6 +2841,12 @@
     window.closeSidebar = function () { document.getElementById('sidebar')?.classList.remove('open'); document.getElementById('sidebarOverlay')?.classList.add('hidden'); };
 
     window.addEventListener('DOMContentLoaded', () => {
+      if (IS_WORKERS_LINK_MODE) {
+        const badge = document.getElementById('gateModeBadge');
+        const sub = document.getElementById('gateSubtitleText');
+        if (badge) badge.textContent = '📋 بوابة تسجيل الشكاوى اليومية — مركز الاستقبال الهاتفي CATO';
+        if (sub) sub.textContent = 'فضاء مخصص لأعوان استقبال وتسجيل الشكاوى — وحدة برج بوعريريج';
+      }
       loadLocalCache();
       refreshAllViews();
       initDynamicFirebase();
