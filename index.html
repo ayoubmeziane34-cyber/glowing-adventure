@@ -1242,6 +1242,7 @@
         barColor: '#0284c7',
         hideTitleBg: false
       },
+      flashBoxPositions: {},
       cloudEnabled: true,
       firebaseConfigRaw: JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2)
     };
@@ -1766,9 +1767,29 @@
     }
 
     function stopCanvasDrag() {
+      if (canvasDragState?.box) {
+        const id = canvasDragState.box.id;
+        adminConfig.flashBoxPositions = adminConfig.flashBoxPositions || {};
+        adminConfig.flashBoxPositions[id] = {
+          top: parseInt(canvasDragState.box.style.top || '0', 10),
+          left: parseInt(canvasDragState.box.style.left || '36', 10)
+        };
+        persistLocalCache();
+      }
       canvasDragState = null;
       document.removeEventListener('mousemove', onCanvasDragMove);
       document.removeEventListener('mouseup', stopCanvasDrag);
+    }
+
+    function applySavedCanvasBoxesPositions() {
+      const saved = adminConfig.flashBoxPositions || {};
+      Object.entries(saved).forEach(([id, pos]) => {
+        const el = document.getElementById(id);
+        if (el && typeof pos?.top === 'number' && typeof pos?.left === 'number') {
+          el.style.top = `${pos.top}px`;
+          el.style.left = `${pos.left}px`;
+        }
+      });
     }
 
     window.execCanvasTextCmd = function (cmd) {
@@ -1797,11 +1818,13 @@
         box_text2: { top: 795, left: 36 },
         box_footer: { top: 985, left: 36 }
       };
+      adminConfig.flashBoxPositions = { ...positions };
+      persistLocalCache();
       Object.entries(positions).forEach(([id, pos]) => {
         const el = document.getElementById(id);
         if (el) { el.style.top = `${pos.top}px`; el.style.left = `${pos.left}px`; }
       });
-      showToast('تمت إعادة ترتيب العناصر على الورقة تلقائياً.', 'info');
+      showToast('تمت إعادة ترتيب العناصر على الورقة وتثبيتها.', 'info');
     };
 
     window.syncFlashHeaderMetaOnly = function () {
@@ -1809,6 +1832,7 @@
       const badge = document.getElementById('flashAutoNumBadge');
       if (badge) badge.textContent = `الرقم التلقائي: ${numFormatted}`;
       renderFlashFooterLayer();
+      applySavedCanvasBoxesPositions();
     };
 
     function renderFlashFooterLayer() {
@@ -2152,6 +2176,7 @@
       const lead = d.fullLeadText || d.observation || '';
       const closing = d.fullClosingText || '';
       const photos = Array.isArray(d.photos) ? d.photos : [];
+      const hasOriginalDoc = Boolean(d.originalDocBase64);
 
       let photosGridHtml = '';
       if (photos.length > 0) {
@@ -2165,43 +2190,63 @@
         photosGridHtml = `<table style="width:100%;border-collapse:collapse;margin:10px 0;">${rows.join('')}</table>`;
       }
 
-      const sheetHtml = `
-        <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;background:#ffffff;max-width:760px;margin:0 auto;border:1px solid #cbd5e1;box-shadow:0 8px 24px rgba(0,0,0,0.08);display:flex;flex-direction:column;justify-content:space-between;min-height:920px;">
-          <div>
-            <img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:165px;object-fit:cover;display:block;" />
-            <div style="padding:14px 28px;">
-              <div style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 16px;border-radius:6px;font-size:17px;font-weight:800;margin-bottom:14px;">
-                ${escapeHtml(title)}
+      const sheetHtml = hasOriginalDoc
+        ? `
+          <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;background:#ffffff;max-width:760px;margin:0 auto;border:1px solid #cbd5e1;border-radius:12px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,0.08);">
+            <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-weight:800;color:#0369a1;font-size:13px;">📎 ملف Word أصلي محفوظ من الأرشيف (${escapeHtml(d.originalFileName || 'Flash.docx')})</span>
+              <span style="font-weight:800;color:#0f172a;font-size:13px;">الرقم: ${escapeHtml(numFormatted)} | ${escapeHtml(arabicDate)}</span>
+            </div>
+            <h3 style="font-size:18px;font-weight:800;color:#0284c7;margin-bottom:12px;text-align:center;">${escapeHtml(title)}</h3>
+            <div style="font-size:14.5px;line-height:1.9;text-align:justify;color:#0f172a;white-space:pre-line;">${escapeHtml(lead)}${closing ? '\n\n' + escapeHtml(closing) : ''}</div>
+            ${photosGridHtml}
+          </div>
+        `
+        : `
+          <div style="font-family:'Cairo','Arial',sans-serif;direction:rtl;background:#ffffff;max-width:760px;margin:0 auto;border:1px solid #cbd5e1;box-shadow:0 8px 24px rgba(0,0,0,0.08);display:flex;flex-direction:column;justify-content:space-between;min-height:920px;">
+            <div>
+              <img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:165px;object-fit:cover;display:block;" />
+              <div style="padding:14px 28px;">
+                <div style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 16px;border-radius:6px;font-size:17px;font-weight:800;margin-bottom:14px;">
+                  ${escapeHtml(title)}
+                </div>
+                <p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;">
+                  ${escapeHtml(lead).replace(/\n/g, '<br/>')}
+                </p>
+                ${photosGridHtml}
+                ${closing ? `<p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;margin-top:10px;">${escapeHtml(closing).replace(/\n/g, '<br/>')}</p>` : ''}
               </div>
-              <p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;">
-                ${escapeHtml(lead).replace(/\n/g, '<br/>')}
-              </p>
-              ${photosGridHtml}
-              ${closing ? `<p style="font-size:14px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;margin-top:10px;">${escapeHtml(closing).replace(/\n/g, '<br/>')}</p>` : ''}
+            </div>
+            <div style="padding:12px 28px 18px;border-top:2px solid #0284c7;margin-top:16px;">
+              <table style="width:100%;direction:rtl;">
+                <tr>
+                  <td style="text-align:right;vertical-align:middle;">
+                    <table><tr>
+                      <td style="padding-left:10px;"><img src="${getDefaultAdeLogoUri()}" style="width:48px;height:56px;" /></td>
+                      <td style="font-size:14px;font-weight:800;color:#0284c7;">الجزائرية للمياه<br/>وحدة برج بوعريريج</td>
+                    </tr></table>
+                  </td>
+                  <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:#0284c7;">
+                    ${escapeHtml(arabicDate)}<br/>الرقـــــم : ${escapeHtml(numFormatted)}
+                  </td>
+                </tr>
+              </table>
             </div>
           </div>
-          <div style="padding:12px 28px 18px;border-top:2px solid #0284c7;margin-top:16px;">
-            <table style="width:100%;direction:rtl;">
-              <tr>
-                <td style="text-align:right;vertical-align:middle;">
-                  <table><tr>
-                    <td style="padding-left:10px;"><img src="${getDefaultAdeLogoUri()}" style="width:48px;height:56px;" /></td>
-                    <td style="font-size:14px;font-weight:800;color:#0284c7;">الجزائرية للمياه<br/>وحدة برج بوعريريج</td>
-                  </tr></table>
-                </td>
-                <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:#0284c7;">
-                  ${escapeHtml(arabicDate)}<br/>الرقـــــم : ${escapeHtml(numFormatted)}
-                </td>
-              </tr>
-            </table>
-          </div>
-        </div>
-      `;
+        `;
 
       document.getElementById('flashViewerModalTitle').textContent = `${numFormatted} — ${title}`;
       document.getElementById('flashViewerModalBody').innerHTML = sheetHtml;
       document.getElementById('flashViewerEditBtn').onclick = () => { closeFlashArchiveViewer(); loadArchiveFlashIntoEditor(id); };
+      document.getElementById('flashViewerDownloadBtn').textContent = hasOriginalDoc ? '📥 تحميل ملف Word الأصلي كما هو' : '📄 تحميل ملف Word';
       document.getElementById('flashViewerDownloadBtn').onclick = () => {
+        if (hasOriginalDoc) {
+          const a = document.createElement('a');
+          a.href = d.originalDocBase64;
+          a.download = d.originalFileName || `Flash_InfEau_${numFormatted}_${d.date || getTodayStr()}.docx`;
+          a.click();
+          return;
+        }
         const wHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar"><head><meta charset="utf-8" /></head><body>${sheetHtml}</body></html>`;
         const blob = new Blob(['\ufeff', wHtml], { type: 'application/msword;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -2248,10 +2293,16 @@
       for (const file of files) {
         try {
           const buf = await file.arrayBuffer();
+          const originalDocBase64 = await new Promise((resolve) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result);
+            r.readAsDataURL(file);
+          });
+
           let paragraphs = [];
           let embeddedPhotos = [];
 
-          // Parse true .docx XML paragraphs & embedded images using JSZip
+          // Read paragraphs only for indexing/searching without altering the original file
           if (file.name.toLowerCase().endsWith('.docx') && typeof JSZip !== 'undefined') {
             try {
               const zip = await JSZip.loadAsync(buf);
@@ -2266,12 +2317,6 @@
                   const line = tNodes.map((t) => t.textContent || '').join('').trim();
                   if (line && !paragraphs.includes(line)) paragraphs.push(line);
                 });
-              }
-              const mediaFiles = Object.keys(zip.files).filter((k) => k.startsWith('word/media/') && /\.(jpg|jpeg|png)$/i.test(k));
-              for (const mf of mediaFiles.slice(0, 4)) {
-                const b64 = await zip.file(mf).async('base64');
-                const ext = mf.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
-                if (b64.length < 450000) embeddedPhotos.push(`data:${ext};base64,${b64}`);
               }
             } catch (_) {}
           }
@@ -2316,10 +2361,12 @@
               theme: extractedTitle,
               date: extractedDate,
               numero: extractedNum,
-              observation: extractedLead.slice(0, 140) || `مستورد من الأرشيف (${file.name})`,
+              observation: `ملف أرشيف أصلي (${file.name})`,
               fullLeadText: extractedLead,
               fullClosingText: extractedClosing,
-              photos: embeddedPhotos
+              photos: embeddedPhotos,
+              originalDocBase64: file.size < 1800000 ? originalDocBase64 : '',
+              originalFileName: file.name
             }
           });
           importedCount++;
@@ -2327,7 +2374,7 @@
       }
       event.target.value = '';
       renderFlashArchiveTable();
-      if (importedCount > 0) showToast(`تم استيراد ${importedCount} ملف Word واستخراج عناوينها وصورها بنجاح!`, 'success');
+      if (importedCount > 0) showToast(`تم حفظ ${importedCount} ملف Word أصلي في الأرشيف دون تغيير تنسيقه!`, 'success');
     };
 
     // ==================== CORE DATA & NAVIGATION ====================
