@@ -433,6 +433,9 @@
               <button type="button" id="btnCopyWorkersLinkInSheet" onclick="copyWorkersReclamationsLink()" class="hidden btn btn-sm bg-amber-500 hover:bg-amber-600 text-white">
                 <span>🔗 نسخ رابط العمال المباشر</span>
               </button>
+              <button type="button" id="btnReclamationsWordSheet" onclick="openReclamationsAutoWordModal()" class="hidden btn btn-sm bg-indigo-600 hover:bg-indigo-700 text-white">
+                <span>📄 ورقة Word للشكاوى (تعبئة آلية)</span>
+              </button>
               <select id="quickSheetSwitcher" onchange="openSheet(this.value)" class="admin-only-el rounded-xl border border-slate-300 bg-[#f4f9fc] px-3 py-2 text-xs font-bold text-slate-800"></select>
 
               <button type="button" id="btnToggleMonthExcelMode" onclick="toggleMonthlyInlineExcelMode()" class="btn btn-sm bg-teal-600 text-white">
@@ -443,9 +446,10 @@
               <button type="button" onclick="openPasteExcelModal()" class="btn btn-ghost btn-sm">لصق من Excel</button>
               <button type="button" onclick="openWordBilanModal()" class="admin-only-el btn btn-sm bg-indigo-600 text-white">حصيلة Word</button>
 
-              <div class="inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
+              <div class="export-print-el inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
                 <select id="sheetExportFormatSelect" class="bg-emerald-50 text-emerald-900 font-extrabold text-xs px-2 py-1.5 border-l border-emerald-300 focus:outline-none">
-                  <option value="xlsx" selected>.xlsx</option>
+                  <option value="xlsx" selected>.xlsx (Excel)</option>
+                  <option value="doc">.doc (Word)</option>
                   <option value="csv">.csv</option>
                   <option value="xls">.xls</option>
                   <option value="ods">.ods</option>
@@ -456,7 +460,22 @@
                 </button>
               </div>
 
-              <button onclick="window.print()" class="btn btn-sm bg-slate-800 text-white">طباعة</button>
+              <button onclick="window.print()" class="export-print-el btn btn-sm bg-slate-800 text-white">طباعة</button>
+            </div>
+          </div>
+
+          <!-- Reclamations Options Bar (Language AR/FR + Starting Sequence Number) -->
+          <div id="reclamationsControlsBar" class="hidden card panel no-print bg-[#f4f9fc] border-sky-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-extrabold text-[#0b6ea1]">🌐 لغة جدول الشكاوى اليومية (للطباعة والتصدير):</span>
+              <div class="inline-flex rounded-xl border border-sky-300 bg-white p-0.5">
+                <button type="button" id="btnRecLangAr" onclick="setReclamationsLang('ar')" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white">العربية</button>
+                <button type="button" id="btnRecLangFr" onclick="setReclamationsLang('fr')" class="px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600">Français</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="reclamationsStartOffsetInput" class="text-xs font-extrabold text-slate-700">🔢 آخر رقم شكوى سابق (لإكمال الترقيم من بعده):</label>
+              <input type="number" min="0" id="reclamationsStartOffsetInput" onchange="updateReclamationsStartOffset(this.value)" class="w-24 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-center text-[#0b6ea1]" />
             </div>
           </div>
 
@@ -956,6 +975,38 @@
     </div>
   </div>
 
+  <!-- Reclamations Auto-Filled Word Document Modal -->
+  <div id="reclamationsWordModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="badge badge-blue">ورقة Word الرسمية للشكاوى (تعبئة آلية)</span>
+          <h4 class="text-base font-extrabold text-slate-900 mt-1">معاينة وتعديل ورقة الشكاوى بصيغة Word (.doc) أو إرفاق نموذجك</h4>
+        </div>
+        <button type="button" onclick="closeReclamationsAutoWordModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#f4f9fc] p-3 rounded-xl border border-sky-200 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-[#0b6ea1]">اللغة:</span>
+          <button type="button" onclick="setReclamationsLang('ar'); renderReclamationsAutoWordPreview();" class="btn btn-outline btn-sm">العربية</button>
+          <button type="button" onclick="setReclamationsLang('fr'); renderReclamationsAutoWordPreview();" class="btn btn-outline btn-sm">Français</button>
+        </div>
+        <label class="btn btn-ghost btn-sm cursor-pointer">
+          <span>📎 إرفاق نموذج Word الخاص بك (.docx / .doc) لاحقاً</span>
+          <input type="file" accept=".doc,.docx" class="hidden" onchange="uploadReclamationsWordTemplate(event)" />
+        </label>
+      </div>
+
+      <div id="reclamationsWordPreviewBox" contenteditable="true" class="overflow-auto flex-1 border-2 border-sky-200 focus:border-[#108bca] focus:outline-none rounded-xl bg-white p-6 text-xs sm:text-sm shadow-inner"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeReclamationsAutoWordModal()" class="btn btn-outline btn-sm">إغلاق</button>
+        <button type="button" onclick="downloadReclamationsAutoWordDoc()" class="btn btn-primary btn-sm">تحميل ملف Word (.doc)</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
@@ -1026,6 +1077,9 @@
       customFlashDocxName: '',
       customFlashHeader: '',
       customFlashLogo: '',
+      reclamationsLang: 'ar',
+      reclamationsStartOffset: 0,
+      reclamationsWordTemplateName: '',
       flashLayout: {
         contentTop: 48,
         contentSide: 12,
@@ -1745,6 +1799,19 @@
       if (btnCopySheetLink) {
         btnCopySheetLink.classList.toggle('hidden', sheetId !== 'registre_reclamations' || isComplaintsOnly);
       }
+      const btnRecWord = document.getElementById('btnReclamationsWordSheet');
+      if (btnRecWord) {
+        btnRecWord.classList.toggle('hidden', sheetId !== 'registre_reclamations');
+      }
+      const recControlsBar = document.getElementById('reclamationsControlsBar');
+      if (recControlsBar) {
+        recControlsBar.classList.toggle('hidden', sheetId !== 'registre_reclamations');
+      }
+      if (sheetId === 'registre_reclamations') {
+        const offsetInp = document.getElementById('reclamationsStartOffsetInput');
+        if (offsetInp) offsetInp.value = Number(adminConfig.reclamationsStartOffset || 0);
+        syncReclamationsLangButtons();
+      }
 
       document.getElementById('quickSheetSwitcher').innerHTML = getAllSheetsMeta().map((s, i) => `<option value="${s.id}" ${s.id === sheetId ? 'selected' : ''}>${i + 1}. ${escapeHtml(s.excelName)}</option>`).join('');
       document.getElementById('activeSheetIcon').textContent = sheet.icon;
@@ -1771,26 +1838,65 @@
     window.setSubViewMode = function (mode) { subViewMode = mode; renderActiveWorkspace(); };
 
     // ==================== FORMS & TABLE DEFINITIONS ====================
+    function getNextReclamationSequence(yearStr) {
+      const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
+      const offset = Number(adminConfig.reclamationsStartOffset || 0);
+      const list = records.filter((r) => r.sheetId === 'registre_reclamations');
+      let maxExisting = offset;
+      list.forEach((r) => {
+        const m = String(r.data?.ref_num || '').match(/(\d+)/);
+        if (m) {
+          const n = Number(m[1]);
+          if (n < 100000 && n > maxExisting) maxExisting = n;
+        }
+      });
+      return Math.max(maxExisting + 1, offset + list.length + 1);
+    }
+
+    window.updateReclamationsStartOffset = function (val) {
+      adminConfig.reclamationsStartOffset = Math.max(0, Number(val || 0));
+      persistLocalCache();
+      if (activeSheetId === 'registre_reclamations' && !editingId) {
+        buildDynamicForm('registre_reclamations', null);
+      }
+      showToast(`تم ضبط بداية الترقيم بعد الرقم ${adminConfig.reclamationsStartOffset}.`, 'success');
+    };
+
+    function syncReclamationsLangButtons() {
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const btnAr = document.getElementById('btnRecLangAr');
+      const btnFr = document.getElementById('btnRecLangFr');
+      if (btnAr) btnAr.className = !isFr ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white' : 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+      if (btnFr) btnFr.className = isFr ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white' : 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+    }
+
+    window.setReclamationsLang = function (lang) {
+      adminConfig.reclamationsLang = lang === 'fr' ? 'fr' : 'ar';
+      persistLocalCache();
+      syncReclamationsLangButtons();
+      if (activeSheetId === 'registre_reclamations') renderActiveWorkspace();
+    };
+
     function getSheetFieldDefinitions(sheetId) {
       const today = getDefaultFormDate();
       const nextFlashNum = String(getNextAnnualFlashNumber(today.slice(0, 4))).padStart(2, '0');
-      const nextRecNum = String(records.filter((r) => r.sheetId === 'registre_reclamations').length + 1).padStart(3, '0');
+      const nextRecNum = String(getNextReclamationSequence(today.slice(0, 4))).padStart(3, '0');
       const baseConfigs = {
         registre_reclamations: [
-          { key: 'date', label: 'التاريخ (Date)', type: 'date', defaultVal: today, required: true },
-          { key: 'heure', label: 'التوقيت (Heure)', type: 'time', defaultVal: new Date().toTimeString().slice(0, 5) },
-          { key: 'ref_num', label: 'رقم الشكوى (N°)', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
-          { key: 'centre', label: 'مركز التوزيع (Centre)', type: 'select', options: Object.keys(BBA_CENTRES_MAP), required: true },
-          { key: 'commune', label: 'البلدية (Commune)', type: 'select', options: BBA_CENTRES_MAP['مركز توزيع برج بوعريريج (Centre BBA)'], required: true },
-          { key: 'adresse', label: 'الحي / العنوان الدقيق', type: 'text', listId: 'bbaQuartiersList', placeholder: 'اختر أو اكتب اسم الحي...', required: true },
-          { key: 'plaignant', label: 'اسم المواطن / المشتكي', type: 'text', required: true },
-          { key: 'telephone', label: 'رقم الهاتف (اختياري)', type: 'text', placeholder: '06 / 07 / 05... (اختياري)', required: false },
-          { key: 'canal_rec', label: 'مصدر الشكوى', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
-          { key: 'type_rec', label: 'طبيعة / نوع الشكوى', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
-          { key: 'service', label: 'الفرقة / المصلحة المعنية', type: 'text', defaultVal: 'فرقة التوزيع والصيانة' },
-          { key: 'statut', label: 'حالة المعالجة', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة للفرقة)'], required: true },
-          { key: 'date_traitement', label: 'تاريخ المعالجة', type: 'date' },
-          { key: 'observation', label: 'ملاحظات وتفاصيل التدخل', type: 'text', span3: true }
+          { key: 'date', label: 'التاريخ (Date)', labelFr: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'heure', label: 'التوقيت (Heure)', labelFr: 'Heure', type: 'time', defaultVal: new Date().toTimeString().slice(0, 5), hideInPrint: true },
+          { key: 'ref_num', label: 'رقم الشكوى (N°)', labelFr: 'N° Réclamation', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'centre', label: 'مركز التوزيع (Centre)', labelFr: 'Centre de Distribution', type: 'select', options: Object.keys(BBA_CENTRES_MAP), required: true },
+          { key: 'commune', label: 'البلدية (Commune)', labelFr: 'Commune', type: 'select', options: BBA_CENTRES_MAP['مركز توزيع برج بوعريريج (Centre BBA)'], required: true },
+          { key: 'adresse', label: 'الحي / العنوان الدقيق', labelFr: 'Quartier / Adresse', type: 'text', listId: 'bbaQuartiersList', placeholder: 'اختر أو اكتب اسم الحي...', required: true },
+          { key: 'plaignant', label: 'اسم المواطن / المشتكي', labelFr: 'Nom du Plaignant', type: 'text', required: true },
+          { key: 'telephone', label: 'رقم الهاتف (اختياري)', labelFr: 'Téléphone', type: 'text', placeholder: '06 / 07 / 05... (اختياري)', required: false },
+          { key: 'canal_rec', label: 'مصدر الشكوى', labelFr: 'Canal', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
+          { key: 'type_rec', label: 'طبيعة / نوع الشكوى', labelFr: 'Nature de la Réclamation', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
+          { key: 'service', label: 'الفرقة / المصلحة المعنية', labelFr: 'Service / Équipe', type: 'text', defaultVal: 'فرقة التوزيع والصيانة' },
+          { key: 'statut', label: 'حالة المعالجة', labelFr: 'Statut', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة للفرقة)'], required: true },
+          { key: 'date_traitement', label: 'تاريخ المعالجة', labelFr: 'Date de Traitement', type: 'date' },
+          { key: 'observation', label: 'ملاحظات وتفاصيل التدخل', labelFr: 'Observation', type: 'text', span3: true }
         ],
         radio_tv: [
           { key: 'chaine', label: 'Chaine de radio / TV', type: 'text', required: true },
@@ -2124,7 +2230,8 @@
 
     function renderRegistreReclamationsTable(container, sheet) {
       const list = filterByDateAndKeyword('registre_reclamations', true);
-      const fields = getSheetFieldDefinitions('registre_reclamations');
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
       const total = list.length;
       const doneCount = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
       const pendingCount = total - doneCount;
@@ -2140,12 +2247,12 @@
       }
 
       container.innerHTML = `
-        <table class="excel-grid text-xs" dir="rtl">
+        <table class="excel-grid text-xs" dir="${isFr ? 'ltr' : 'rtl'}">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th class="p-2 text-center">#</th>
-              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
-              <th class="no-print p-2.5 text-center">إجراءات</th>
+              <th class="p-2 text-center">${isFr ? 'N°' : '#'}</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(isFr ? (f.labelFr || f.label) : getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">${isFr ? 'Actions' : 'إجراءات'}</th>
             </tr>
           </thead>
           <tbody>
@@ -2369,13 +2476,117 @@
     };
 
     window.exportSingleSheetWithChosenFormat = function () {
-      if (!activeSheetId || typeof XLSX === 'undefined') return;
+      if (!activeSheetId) return;
       const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
       const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
       const tbl = document.querySelector('#officialTableContainer table');
       if (!tbl || !sheet) return;
-      const wb = XLSX.utils.table_to_book(tbl, { sheet: sheet.excelName.slice(0, 31) });
+
+      if (fmt === 'doc') {
+        const clone = tbl.cloneNode(true);
+        clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+        clone.style.borderCollapse = 'collapse';
+        clone.style.width = '100%';
+        clone.querySelectorAll('th, td').forEach((cell) => {
+          cell.style.border = '1px solid #000';
+          cell.style.padding = '6px';
+        });
+        const isFr = activeSheetId === 'registre_reclamations' && adminConfig.reclamationsLang === 'fr';
+        const docHtml = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="${isFr ? 'ltr' : 'rtl'}" lang="${isFr ? 'fr' : 'ar'}">
+          <head><meta charset="utf-8" /></head>
+          <body style="font-family: Arial, sans-serif;">
+            <div style="text-align:center; border-bottom:2px solid #0b6ea1; padding-bottom:8px; margin-bottom:14px;">
+              <strong>${isFr ? 'E.P. ALGERIENNE DES EAUX — Unité de Bordj Bou Arreridj' : `${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.unitNameAr)}`}</strong>
+              <h3 style="margin:6px 0; color:#0b6ea1;">${escapeHtml(isFr ? sheet.excelName : sheet.titleAr)}</h3>
+              <p style="margin:0; font-size:12px;">${escapeHtml(getFormattedPeriodLabel())}</p>
+            </div>
+            ${clone.outerHTML}
+          </body></html>
+        `;
+        const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}_${getTodayStr()}.doc`;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') return;
+      const clone = tbl.cloneNode(true);
+      clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+      const wb = XLSX.utils.table_to_book(clone, { sheet: sheet.excelName.slice(0, 31) });
       XLSX.writeFile(wb, `${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}_${getTodayStr()}.${fmt}`);
+    };
+
+    window.openReclamationsAutoWordModal = function () {
+      document.getElementById('reclamationsWordModal')?.classList.remove('hidden');
+      renderReclamationsAutoWordPreview();
+    };
+
+    window.closeReclamationsAutoWordModal = function () {
+      document.getElementById('reclamationsWordModal')?.classList.add('hidden');
+    };
+
+    window.uploadReclamationsWordTemplate = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      adminConfig.reclamationsWordTemplateName = file.name;
+      persistLocalCache();
+      showToast(`تم تسجيل قالب Word (${file.name}) بنجاح!`, 'success');
+    };
+
+    window.renderReclamationsAutoWordPreview = function () {
+      const box = document.getElementById('reclamationsWordPreviewBox');
+      if (!box) return;
+      const list = filterByDateAndKeyword('registre_reclamations', true);
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
+
+      box.innerHTML = `
+        <div style="font-family: 'Cairo', Arial, sans-serif; color: #0f172a;" dir="${isFr ? 'ltr' : 'rtl'}">
+          <div style="text-align: center; border-bottom: 2px solid #0b6ea1; padding-bottom: 10px; margin-bottom: 14px;">
+            <p style="margin:0; font-weight:bold;">${isFr ? 'E.P. ALGERIENNE DES EAUX — Zone de Sétif — Unité de Bordj Bou Arreridj' : `${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.zoneNameAr)} / ${escapeHtml(adminConfig.unitNameAr)}`}</p>
+            <h2 style="margin:6px 0; color:#0b6ea1; font-size:17px;">${isFr ? 'REGISTRE JOURNALIER DES RÉCLAMATIONS (CATO 1593)' : 'السجل اليومي للشكاوى والاستقبال الهاتفي CATO (1593)'}</h2>
+            <p style="margin:0; font-size:12px; color:#475569;">${escapeHtml(getFormattedPeriodLabel())} — ${isFr ? `Total : ${list.length} réclamation(s)` : `المجموع : ${list.length} شكوى`}</p>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#108bca; color:#ffffff;">
+                <th style="border:1px solid #000; padding:6px;">${isFr ? 'N°' : '#'}</th>
+                ${fields.map((f) => `<th style="border:1px solid #000; padding:6px;">${escapeHtml(isFr ? (f.labelFr || f.label) : f.label)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${list.length === 0 ? `<tr><td colspan="${fields.length + 1}" style="border:1px solid #000; padding:12px; text-align:center;">${isFr ? 'Aucune réclamation enregistrée pour cette période.' : 'لا توجد شكاوى مسجلة في هذه الفترة.'}</td></tr>` : list.map((r, i) => `
+                <tr>
+                  <td style="border:1px solid #000; padding:5px; text-align:center;">${i + 1}</td>
+                  ${fields.map((f) => `<td style="border:1px solid #000; padding:5px; text-align:center;">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="margin-top:24px; display:flex; justify-content:space-between; font-weight:bold; font-size:12px;">
+            <span>${isFr ? 'Le Chef de Cellule Communication & CATO' : 'رئيس خلية الاتصال و CATO'}</span>
+            <span>${isFr ? 'Le Directeur de l’Unité' : 'مدير الوحدة'}</span>
+          </div>
+        </div>
+      `;
+    };
+
+    window.downloadReclamationsAutoWordDoc = function () {
+      const content = document.getElementById('reclamationsWordPreviewBox')?.innerHTML || '';
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="${isFr ? 'ltr' : 'rtl'}" lang="${isFr ? 'fr' : 'ar'}"><head><meta charset="utf-8" /></head><body>${content}</body></html>`;
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Registre_Reclamations_CATO_${getTodayStr()}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
     };
 
     window.importWorkbookXLSX = function (event) {
