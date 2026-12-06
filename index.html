@@ -328,7 +328,7 @@
             <span id="headerSavedCount" class="bg-white text-[#108bca] font-extrabold px-2 py-0.5 rounded-lg mr-1">0</span>
           </div>
 
-          <button type="button" onclick="openFlashGeneratorView()" class="btn btn-primary btn-sm">⚡ استوديو Flash Inf'EAU</button>
+          <button type="button" id="btnTopOpenFlash" onclick="openFlashGeneratorView()" class="btn btn-primary btn-sm">⚡ استوديو Flash Inf'EAU</button>
           <button type="button" id="btnControlRoomHeader" onclick="openControlRoom()" class="relative btn btn-sm bg-slate-900 text-white">
             <span>غرفة التحكم</span>
             <span id="pendingUsersBadgeCount" class="hidden bg-rose-500 text-white text-[10px] px-1.5 rounded-full">0</span>
@@ -2445,7 +2445,7 @@
         <button type="button" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}" onclick="navigateHome()">
           <span class="nav-icon">🏠</span><span>لوحة القيادة</span><span class="nav-count">${records.length}</span>
         </button>
-        <button type="button" class="sidebar-link ${currentSpecialView === 'flash_generator' ? 'active' : ''}" onclick="openFlashGeneratorView()">
+        <button type="button" id="btnSideOpenFlash" class="sidebar-link ${currentSpecialView === 'flash_generator' ? 'active' : ''}" onclick="openFlashGeneratorView()">
           <span class="nav-icon">⚡</span><span>استوديو Flash Inf'EAU</span><span class="nav-count">Word</span>
         </button>
         <div class="sidebar-section-title">الجداول المعتمدة (${allSheets.length})</div>
@@ -2487,7 +2487,7 @@
       if (!grid) return;
       const allSheets = getAllSheetsMeta().filter((s) => !homeQuery || `${s.excelName} ${s.titleAr}`.toLowerCase().includes(homeQuery));
       const flashCard = `
-        <div onclick="openFlashGeneratorView()" class="bg-gradient-to-br from-[#0e7fb8] to-[#075f8c] text-white rounded-2xl border-2 border-sky-300 p-5 shadow-md hover:shadow-xl transition cursor-pointer flex flex-col justify-between">
+        <div id="cardHomeOpenFlash" onclick="openFlashGeneratorView()" class="bg-gradient-to-br from-[#0e7fb8] to-[#075f8c] text-white rounded-2xl border-2 border-sky-300 p-5 shadow-md hover:shadow-xl transition cursor-pointer flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between"><span class="text-2xl">⚡</span><span class="text-[11px] font-extrabold bg-white/20 px-2.5 py-1 rounded-lg">صفحة مستقلة + أرشيف Word</span></div>
             <h3 class="text-base font-extrabold mt-3">استوديو تصميم وأرشيف Flash Inf'EAU</h3>
@@ -3094,19 +3094,6 @@
       showToast('تم حفظ وتطبيق الإعدادات الشاملة للمنصة بنجاح!', 'success');
     };
 
-    window.closeControlRoom = function () {
-      document.getElementById('controlRoomModal')?.classList.add('hidden');
-    };
-
-    window.switchControlTab = function (tab) {
-      ['schema', 'users', 'cloud'].forEach((t) => {
-        const el = document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        if (el) el.classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        if (btn) btn.className = t === tab ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
-      });
-    };
-
     window.loadSheetDesignerConfig = function () {
       const sheetId = document.getElementById('designerSheetSelect')?.value;
       if (!sheetId) return;
@@ -3618,6 +3605,19 @@
       loadLocalCache();
       refreshAllViews();
       initDynamicFirebase();
+
+      // Direct event bindings to guarantee instant opening of Flash Inf'EAU Studio
+      document.getElementById('btnTopOpenFlash')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.openFlashGeneratorView();
+      });
+      document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('#btnTopOpenFlash, #btnSideOpenFlash, #cardHomeOpenFlash, #btnOpenFlashGenFromSheet');
+        if (trigger) {
+          e.preventDefault();
+          window.openFlashGeneratorView();
+        }
+      });
     });
   </script>
 </body>
