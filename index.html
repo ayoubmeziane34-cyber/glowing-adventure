@@ -175,7 +175,8 @@
     }
     .canvas-draggable-box {
       position: absolute; cursor: grab; border: 1.5px dashed transparent;
-      border-radius: 8px; transition: border-color .15s, box-shadow .15s;
+      border-radius: 6px; transition: border-color .15s, box-shadow .15s;
+      resize: both; overflow: auto; min-width: 120px; min-height: 36px;
     }
     .canvas-draggable-box:hover, .canvas-draggable-box.selected-box {
       border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
@@ -184,12 +185,12 @@
     .canvas-box-handle {
       position: absolute; top: -22px; right: 0; background: #0284c7; color: #fff;
       font-size: 10px; font-weight: 800; padding: 1px 8px; border-radius: 6px 6px 0 0;
-      display: none; align-items: center; gap: 4px; pointer-events: none;
+      display: none; align-items: center; gap: 6px; z-index: 20;
     }
     .canvas-draggable-box:hover .canvas-box-handle,
     .canvas-draggable-box.selected-box .canvas-box-handle { display: inline-flex; }
     .canvas-editable-area {
-      cursor: text; outline: none; user-select: text;
+      cursor: text; outline: none; user-select: text; width: 100%; height: 100%;
     }
 
     @media (max-width: 1050px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
@@ -655,123 +656,138 @@
           <div class="card panel no-print flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="badge badge-blue">⚡ استوديو Flash Inf'EAU المرئي الحي (Word + Canva + سحب وإفلات)</span>
+                <span class="badge badge-blue">📝 صفحة Word حرة وتفاعلية (Zone de texte + صور حرة + قوالب)</span>
                 <span id="flashAutoNumBadge" class="badge bg-emerald-100 text-emerald-800 border border-emerald-300">الرقم التلقائي: 01</span>
               </div>
-              <h2 class="text-xl font-extrabold text-slate-900 mt-1">تصميم ومعاينة نشرية Flash Inf'EAU مباشرة على ورقة A4</h2>
-              <p class="text-xs text-slate-600 mt-0.5">انقر داخل أي مربع في الورقة للكتابة أو التعديل مباشرة، اسحب العناصر بالماوس لتغيير موضعها، أو ارفع قالب Word الفارغ (.docx).</p>
+              <h2 class="text-xl font-extrabold text-slate-900 mt-1">مساحة تصميم Flash Inf'EAU الحرة — تحكم كامل كأنك في Word</h2>
+              <p class="text-xs text-slate-600 mt-0.5">اختر نوع الورقة (صفحة بيضاء حرة، نموذجك الخاص، أو القالب الافتراضي)، أضف مربعات النصوص (Zone de texte) والصور وحرّكها وكبّرها بالماوس بحرية تامة.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <a href="https://www.canva.com/create/newsletters/" target="_blank" rel="noopener" class="btn btn-sm bg-gradient-to-l from-purple-600 to-indigo-600 text-white shadow-sm">
-                🎨 فتح واجهة Canva للتصميم
-              </a>
+              <select id="flashTemplateModeSelect" onchange="switchFlashTemplateMode(this.value)" class="rounded-xl border-2 border-[#108bca] bg-[#e6f4fb] text-[#0b6ea1] font-extrabold text-xs px-3 py-2">
+                <option value="blank_word">📄 صفحة Word بيضاء عادية وحرة</option>
+                <option value="custom_uploaded">🖼️ نموذجي الخاص المرفوع</option>
+                <option value="default_blue" selected>💧 القالب الأزرق الافتراضي</option>
+              </select>
               <label class="btn btn-outline btn-sm cursor-pointer border-sky-400 text-[#0b6ea1]">
-                <span>📘 رفع قالب Word فارغ (.docx)</span>
+                <span>📘 رفع نموذج Word (.docx)</span>
                 <input type="file" accept=".docx" class="hidden" onchange="uploadCustomFlashDocxTemplate(event)" />
               </label>
-              <label class="btn btn-outline btn-sm cursor-pointer">
-                <span>🖼️ رفع خلفية A4 جاهزة</span>
+              <label class="btn btn-outline btn-sm cursor-pointer border-emerald-500 text-emerald-800">
+                <span>🖼️ رفع ورقة النموذج (صورة A4)</span>
                 <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'template_bg')" />
               </label>
-              <button type="button" onclick="resetCustomFlashAssets()" class="btn btn-outline btn-sm text-rose-600">↺ القالب الافتراضي</button>
-              <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-ghost btn-sm">جدول Flache InF'Eau</button>
+              <a href="https://www.canva.com/create/newsletters/" target="_blank" rel="noopener" class="btn btn-sm bg-indigo-600 text-white">🎨 Canva</a>
+              <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-ghost btn-sm">جدول المتابعة</button>
             </div>
           </div>
 
-          <!-- Interactive Formatting & Controls Toolbar -->
-          <div class="card p-3.5 no-print flex flex-wrap items-center justify-between gap-3 bg-white border-2 border-sky-200">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span class="font-extrabold text-[#0b6ea1]">🛠️ خصائص النشرية:</span>
-              <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl">
-                <label class="font-bold text-slate-700">التاريخ:</label>
-                <input type="date" id="flashGenDate" onchange="onFlashDateOrNumberChange()" class="bg-white border rounded px-2 py-0.5 font-bold" />
+          <!-- Interactive Word-Style Formatting & Insert Toolbar -->
+          <div class="card p-3.5 no-print space-y-2.5 bg-white border-2 border-sky-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-100 pb-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="addFreeZoneDeTexte()" class="btn btn-primary btn-sm">+ إضافة مربع نص (Zone de texte)</button>
+                <label class="btn btn-success btn-sm cursor-pointer">
+                  <span>+ إضافة صورة حرة في الورقة</span>
+                  <input type="file" id="flashFreeSinglePhotoInput" accept="image/*" multiple onchange="addFreeDraggableImages(event)" class="hidden" />
+                </label>
+                <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl">
+                  <label class="font-bold text-slate-700">التاريخ:</label>
+                  <input type="date" id="flashGenDate" onchange="onFlashDateOrNumberChange()" class="bg-white border rounded px-2 py-0.5 font-bold" />
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl">
+                  <label class="font-bold text-slate-700">الرقم:</label>
+                  <input type="number" min="1" id="flashGenNumber" oninput="syncFlashHeaderMetaOnly()" class="w-16 bg-white border rounded px-2 py-0.5 font-extrabold text-[#0b6ea1]" />
+                </div>
               </div>
-              <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl">
-                <label class="font-bold text-slate-700">الرقم:</label>
-                <input type="number" min="1" id="flashGenNumber" oninput="syncFlashHeaderMetaOnly()" class="w-16 bg-white border rounded px-2 py-0.5 font-extrabold text-[#0b6ea1]" />
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="saveFlashInfeauToPlatform()" class="btn btn-success btn-sm">💾 حفظ في الجدول</button>
+                <button type="button" onclick="downloadFlashInfeauWordDoc()" class="btn btn-primary btn-sm">📄 تحميل ملف Word (.doc)</button>
+                <button type="button" onclick="printFlashInfeauSheet()" class="btn btn-sm bg-slate-900 text-white">🖨️ طباعة A4</button>
               </div>
-              <label class="btn btn-primary btn-sm cursor-pointer">
-                <span>📸 إضافة صور ميدانية (1-4)</span>
-                <input type="file" id="flashGenPhotosInput" accept="image/*" multiple onchange="handleFlashPhotosUpload(event)" class="hidden" />
-              </label>
-              <button type="button" onclick="clearFlashGenPhotos()" class="btn btn-danger btn-sm">مسح الصور</button>
             </div>
 
+            <!-- Word Rich Text Controls -->
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <button type="button" onclick="execCanvasTextCmd('bold')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 font-black border" title="عريض">B</button>
-              <button type="button" onclick="execCanvasTextCmd('italic')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 italic font-bold border" title="مائل">I</button>
-              <button type="button" onclick="execCanvasTextCmd('underline')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 underline font-bold border" title="تسطير">U</button>
-              <select onchange="changeSelectedCanvasFontSize(this.value)" class="rounded-lg bg-slate-100 border px-2 py-1 font-bold" title="حجم الخط">
-                <option value="14">خط 14px</option>
-                <option value="16" selected>خط 16px</option>
-                <option value="18">خط 18px</option>
-                <option value="22">عنوان 22px</option>
+              <span class="font-extrabold text-[#0b6ea1] ml-1">أدوات النص:</span>
+              <button type="button" onclick="execCanvasTextCmd('bold')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-sky-100 font-black border" title="عريض">B</button>
+              <button type="button" onclick="execCanvasTextCmd('italic')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-sky-100 italic font-bold border" title="مائل">I</button>
+              <button type="button" onclick="execCanvasTextCmd('underline')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-sky-100 underline font-bold border" title="تسطير">U</button>
+              <button type="button" onclick="execCanvasTextCmd('justifyRight')" class="px-2 py-1 rounded bg-slate-100 hover:bg-sky-100 font-bold border">يمين</button>
+              <button type="button" onclick="execCanvasTextCmd('justifyCenter')" class="px-2 py-1 rounded bg-slate-100 hover:bg-sky-100 font-bold border">وسط</button>
+              <button type="button" onclick="execCanvasTextCmd('justifyLeft')" class="px-2 py-1 rounded bg-slate-100 hover:bg-sky-100 font-bold border">يسار</button>
+              <button type="button" onclick="execCanvasTextCmd('justifyFull')" class="px-2 py-1 rounded bg-slate-100 hover:bg-sky-100 font-bold border">ضبط</button>
+              <select onchange="changeSelectedCanvasFontSize(this.value)" class="rounded bg-slate-100 border px-2 py-1 font-bold">
+                <option value="13">13px</option>
+                <option value="15" selected>15px</option>
+                <option value="18">18px</option>
+                <option value="22">22px</option>
+                <option value="26">26px</option>
               </select>
-              <input type="color" id="flashThemeColorPicker" value="#0284c7" onchange="applyFlashBarColor(this.value)" class="h-7 w-8 rounded border cursor-pointer" title="لون شريط العنوان" />
-              <button type="button" onclick="resetCanvasBoxesPositions()" class="btn btn-outline btn-sm" title="إعادة ترتيب العناصر">↺ ترتيب العناصر</button>
-              <button type="button" onclick="saveFlashInfeauToPlatform()" class="btn btn-success btn-sm">💾 حفظ في الجدول والأرشيف</button>
-              <button type="button" onclick="downloadFlashInfeauWordDoc()" class="btn btn-primary btn-sm">📄 تحميل Word (.doc/.docx)</button>
-              <button type="button" onclick="printFlashInfeauSheet()" class="btn btn-sm bg-slate-900 text-white">🖨️ طباعة A4</button>
+              <label class="flex items-center gap-1 bg-slate-100 border rounded px-2 py-0.5 font-bold cursor-pointer">
+                <span>لون النص</span>
+                <input type="color" value="#0f172a" onchange="execCanvasTextCmd('foreColor', this.value)" class="h-5 w-6 border-0 cursor-pointer" />
+              </label>
+              <label class="flex items-center gap-1 bg-slate-100 border rounded px-2 py-0.5 font-bold cursor-pointer">
+                <span>لون خلفية المربع</span>
+                <input type="color" id="flashThemeColorPicker" value="#0284c7" onchange="applySelectedBoxBgColor(this.value)" class="h-5 w-6 border-0 cursor-pointer" />
+              </label>
+              <button type="button" onclick="clearSelectedBoxBgColor()" class="px-2 py-1 rounded bg-slate-100 border font-bold text-slate-600">شفاف</button>
+              <button type="button" onclick="deleteSelectedCanvasBox()" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🗑️ حذف المربع المحدد</button>
+              <button type="button" onclick="resetCanvasBoxesPositions()" class="mr-auto btn btn-outline btn-sm">↺ إعادة ضبط الورقة</button>
             </div>
           </div>
 
           <p id="flashTemplateStatusLabel" class="text-xs font-bold text-emerald-700 px-1"></p>
 
-          <!-- Main Interactive A4 Visual Canvas Workspace -->
+          <!-- Main Interactive A4 Visual Word-Like Page -->
           <div class="bg-slate-200/80 p-4 sm:p-6 rounded-3xl border border-slate-300 overflow-x-auto">
             <div id="flashA4LivePreview" class="flash-a4-sheet">
-              <!-- Background / Header Layer -->
+              <!-- Background / Template Layer -->
               <div id="flashCanvasBgLayer" class="w-full h-full pointer-events-none"></div>
 
-              <!-- Draggable Box 1: Main Blue Title Bar -->
-              <div id="box_title" class="canvas-draggable-box selected-box" style="top:185px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_title')">
-                <span class="canvas-box-handle">✥ اسحب العنوان</span>
-                <div id="flashCanvasTitleText" contenteditable="true" onmousedown="event.stopPropagation()" oninput="syncCanvasEditsToState()"
-                  style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 18px;border-radius:8px;font-size:19px;font-weight:800;line-height:1.45;"
-                  class="canvas-editable-area">عنوان النشرية الإعلامية للوحدة — انقر هنا للكتابة</div>
-              </div>
+              <!-- Dynamic Free Elements Layer (Zone de texte + Free Images) -->
+              <div id="flashFreeElementsLayer">
+                <div id="box_title" class="canvas-draggable-box selected-box" style="top:185px; left:36px; width:722px; height:52px;" onmousedown="startCanvasDrag(event, 'box_title')">
+                  <span class="canvas-box-handle">✥ اسحب / غيّر الحجم من الزاوية</span>
+                  <div id="flashCanvasTitleText" contenteditable="true" onmousedown="event.stopPropagation()"
+                    style="background:#0284c7;color:#ffffff;text-align:center;padding:10px 18px;border-radius:8px;font-size:19px;font-weight:800;line-height:1.45;"
+                    class="canvas-editable-area">عنوان النشرية الإعلامية للوحدة — انقر هنا للكتابة</div>
+                </div>
 
-              <!-- Draggable Box 2: Lead Paragraph (النص الأول) -->
-              <div id="box_text1" class="canvas-draggable-box" style="top:255px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_text1')">
-                <span class="canvas-box-handle">✥ اسحب النص الأول</span>
-                <div id="flashCanvasLeadText" contenteditable="true" onmousedown="event.stopPropagation()" oninput="syncCanvasEditsToState()"
-                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.85);border-radius:6px;"
-                  class="canvas-editable-area">في إطار التواصل الدائم مع المواطنين وإطلاعهم على مختلف البرامج والإجراءات المتخذة لتحسين الخدمة العمومية... انقر هنا لتعديل النص الأول.</div>
-              </div>
+                <div id="box_text1" class="canvas-draggable-box" style="top:255px; left:36px; width:722px; height:110px;" onmousedown="startCanvasDrag(event, 'box_text1')">
+                  <span class="canvas-box-handle">✥ اسحب مربع النص</span>
+                  <div id="flashCanvasLeadText" contenteditable="true" onmousedown="event.stopPropagation()"
+                    style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:transparent;border-radius:6px;"
+                    class="canvas-editable-area">في إطار التواصل الدائم مع المواطنين وإطلاعهم على مختلف البرامج والإجراءات المتخذة لتحسين الخدمة العمومية... انقر هنا للكتابة بحرية.</div>
+                </div>
 
-              <!-- Draggable Box 3: Field Photos Grid -->
-              <div id="box_photos" class="canvas-draggable-box" style="top:375px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_photos')">
-                <span class="canvas-box-handle">✥ اسحب الصور</span>
-                <div id="flashCanvasPhotosGrid" class="p-1"></div>
-              </div>
+                <div id="box_text2" class="canvas-draggable-box" style="top:790px; left:36px; width:722px; height:120px;" onmousedown="startCanvasDrag(event, 'box_text2')">
+                  <span class="canvas-box-handle">✥ اسحب مربع النص</span>
+                  <div id="flashCanvasClosingText" contenteditable="true" onmousedown="event.stopPropagation()"
+                    style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:transparent;border-radius:6px;"
+                    class="canvas-editable-area">انقر هنا لإضافة الفقرة الثانية أو تفاصيل النشاط...</div>
+                </div>
 
-              <!-- Draggable Box 4: Closing Paragraph (النص الثاني) -->
-              <div id="box_text2" class="canvas-draggable-box" style="top:795px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_text2')">
-                <span class="canvas-box-handle">✥ اسحب النص الثاني</span>
-                <div id="flashCanvasClosingText" contenteditable="true" onmousedown="event.stopPropagation()" oninput="syncCanvasEditsToState()"
-                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.85);border-radius:6px;"
-                  class="canvas-editable-area">انقر هنا لإضافة الفقرة الختامية أو تفاصيل النشاط...</div>
-              </div>
-
-              <!-- Draggable Box 5: Official Footer (Logo + Date + Number) -->
-              <div id="box_footer" class="canvas-draggable-box" style="top:985px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_footer')">
-                <span class="canvas-box-handle">✥ اسحب التذييل والرقم</span>
-                <div id="flashCanvasFooterContent" style="border-top:2px solid #0284c7;padding-top:10px;"></div>
+                <div id="box_footer" class="canvas-draggable-box" style="top:985px; left:36px; width:722px; height:85px;" onmousedown="startCanvasDrag(event, 'box_footer')">
+                  <span class="canvas-box-handle">✥ اسحب التذييل والرقم</span>
+                  <div id="flashCanvasFooterContent" style="border-top:2px solid #0284c7;padding-top:10px;"></div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Dedicated Filterable Archive Section Matching Platform Period Filters -->
+          <!-- Dedicated Filterable Archive Section (100% Untouched Original Files) -->
           <div class="card panel no-print space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-base font-extrabold text-slate-900">🗂️ أرشيف Flash Inf'EAU (مفلتر حسب الفترة الزمنية مثل بقية الصفحات)</h3>
-                <p class="text-xs text-slate-500">استورد ملفات Word القديمة (.docx / .doc)، أو فلتر الأرشيف باليوم، الشهر، الثلاثي، أو السنة واضغط على أي عنوان لمعاينته كملف Word.</p>
+                <h3 class="text-base font-extrabold text-slate-900">🗂️ أرشيف ملفات Word الأصلية (محفوظة 100% كما رفعتها دون أي تغيير)</h3>
+                <p class="text-xs text-slate-500">ارفع ملفاتك القديمة (.docx / .doc) ليتم حفظها في الأرشيف بنفس شكلها وصورها وتنسيقها الأصلي، واضغط على أي عنوان لمعاينتها أو تحميلها كما هي.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <span id="flashArchiveFilteredBadge" class="badge badge-blue">0 نشرية في الفترة المحددة</span>
+                <span id="flashArchiveFilteredBadge" class="badge badge-blue">0 ملف في الأرشيف</span>
                 <label class="btn btn-sm bg-amber-600 text-white cursor-pointer">
-                  <span>📥 استيراد أرشيف Word (.docx/.doc)</span>
+                  <span>📥 رفع ملفات Word للأرشيف (.docx/.doc)</span>
                   <input type="file" accept=".docx,.doc" multiple class="hidden" onchange="importFlashArchiveWordFiles(event)" />
                 </label>
               </div>
@@ -1680,19 +1696,101 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        if (kind === 'template_bg') adminConfig.customFlashTemplateBg = e.target.result;
+        if (kind === 'template_bg') {
+          adminConfig.customFlashTemplateBg = e.target.result;
+          adminConfig.flashTemplateMode = 'custom_uploaded';
+          const sel = document.getElementById('flashTemplateModeSelect');
+          if (sel) sel.value = 'custom_uploaded';
+        }
         else if (kind === 'header') adminConfig.customFlashHeader = e.target.result;
         else if (kind === 'logo') adminConfig.customFlashLogo = e.target.result;
         persistLocalCache();
         renderFlashInfeauPreview();
-        showToast('تم رفع الخلفية وتفعيلها في الاستوديو بنجاح!', 'success');
+        showToast('تم رفع ورقة النموذج وتفعيلها في الاستوديو بنجاح!', 'success');
       };
       reader.readAsDataURL(file);
       event.target.value = '';
     };
 
-    window.syncCanvasEditsToState = function () {
-      // Keeps live editable text synced when user types directly on canvas
+    window.switchFlashTemplateMode = function (mode) {
+      adminConfig.flashTemplateMode = mode;
+      persistLocalCache();
+      renderFlashInfeauPreview();
+    };
+
+    window.addFreeZoneDeTexte = function () {
+      const layer = document.getElementById('flashFreeElementsLayer');
+      if (!layer) return;
+      const id = `zdt_${Date.now()}`;
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = 'canvas-draggable-box selected-box';
+      div.style.cssText = 'top:400px; left:120px; width:460px; height:90px;';
+      div.setAttribute('onmousedown', `startCanvasDrag(event, '${id}')`);
+      div.innerHTML = `
+        <span class="canvas-box-handle">✥ Zone de texte (اسحب / غيّر الحجم)</span>
+        <div contenteditable="true" onmousedown="event.stopPropagation()"
+          style="font-size:15px;line-height:1.8;text-align:right;font-weight:700;color:#0f172a;padding:8px;background:rgba(255,255,255,0.9);border-radius:6px;"
+          class="canvas-editable-area">مربع نص حر (Zone de texte) — انقر للكتابة</div>
+      `;
+      document.querySelectorAll('.canvas-draggable-box').forEach((b) => b.classList.remove('selected-box'));
+      layer.appendChild(div);
+      selectedCanvasBoxId = id;
+      showToast('تمت إضافة مربع نص حر (Zone de texte) — اسحبه إلى أي مكان.', 'success');
+    };
+
+    window.addFreeDraggableImages = function (event) {
+      const files = Array.from(event.target.files || []);
+      const layer = document.getElementById('flashFreeElementsLayer');
+      if (!files.length || !layer) return;
+      files.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const id = `imgbox_${Date.now()}_${idx}`;
+          const div = document.createElement('div');
+          div.id = id;
+          div.className = 'canvas-draggable-box selected-box';
+          div.style.cssText = `top:${380 + idx * 30}px; left:${60 + idx * 30}px; width:330px; height:220px;`;
+          div.setAttribute('onmousedown', `startCanvasDrag(event, '${id}')`);
+          div.innerHTML = `
+            <span class="canvas-box-handle">✥ صورة حرة (اسحب أو غيّر الحجم من الزاوية)</span>
+            <img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;pointer-events:none;" />
+          `;
+          document.querySelectorAll('.canvas-draggable-box').forEach((b) => b.classList.remove('selected-box'));
+          layer.appendChild(div);
+          selectedCanvasBoxId = id;
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+      showToast('تم إدراج الصورة في الورقة — اسحبها أو كبّرها من الزاوية بحرية.', 'success');
+    };
+
+    window.deleteSelectedCanvasBox = function () {
+      if (!selectedCanvasBoxId) return;
+      const el = document.getElementById(selectedCanvasBoxId);
+      if (el) {
+        el.remove();
+        selectedCanvasBoxId = null;
+        showToast('تم حذف العنصر المحدد.', 'info');
+      }
+    };
+
+    window.applySelectedBoxBgColor = function (hex) {
+      const box = document.getElementById(selectedCanvasBoxId);
+      const editable = box?.querySelector('.canvas-editable-area');
+      if (editable) editable.style.background = hex;
+      if (selectedCanvasBoxId === 'box_footer') renderFlashFooterLayer();
+    };
+
+    window.clearSelectedBoxBgColor = function () {
+      const box = document.getElementById(selectedCanvasBoxId);
+      const editable = box?.querySelector('.canvas-editable-area');
+      if (editable) editable.style.background = 'transparent';
+    };
+
+    window.execCanvasTextCmd = function (cmd, val = null) {
+      document.execCommand(cmd, false, val);
     };
 
     window.uploadCustomFlashDocxTemplate = async function (event) {
@@ -1702,7 +1800,9 @@
       reader.onload = async (e) => {
         adminConfig.customFlashDocxBase64 = e.target.result;
         adminConfig.customFlashDocxName = file.name;
-        // Extract header/footer images from the blank .docx template if available
+        adminConfig.flashTemplateMode = 'custom_uploaded';
+        const sel = document.getElementById('flashTemplateModeSelect');
+        if (sel) sel.value = 'custom_uploaded';
         if (typeof JSZip !== 'undefined') {
           try {
             const base64Data = e.target.result.split(',')[1];
@@ -1722,7 +1822,7 @@
         }
         persistLocalCache();
         renderFlashInfeauPreview();
-        showToast(`تم اعتماد قالب Word الفارغ (${file.name}) واستخراج شعاراته في الاستوديو!`, 'success');
+        showToast(`تم اعتماد قالب Word الفارغ (${file.name}) بنجاح!`, 'success');
       };
       reader.readAsDataURL(file);
       event.target.value = '';
@@ -1734,6 +1834,7 @@
       adminConfig.customFlashDocxName = '';
       adminConfig.customFlashHeader = '';
       adminConfig.customFlashLogo = '';
+      adminConfig.flashTemplateMode = 'default_blue';
       persistLocalCache();
       renderFlashInfeauPreview();
       showToast('تمت استعادة التصميم الافتراضي.', 'info');
@@ -1742,6 +1843,10 @@
     window.startCanvasDrag = function (e, boxId) {
       const box = document.getElementById(boxId);
       if (!box) return;
+      // If user grabs bottom-right resize corner, allow native resize instead of drag
+      const rect = box.getBoundingClientRect();
+      if (e.clientX > rect.right - 18 && e.clientY > rect.bottom - 18) return;
+
       selectedCanvasBoxId = boxId;
       document.querySelectorAll('.canvas-draggable-box').forEach((b) => b.classList.remove('selected-box'));
       box.classList.add('selected-box');
@@ -1975,40 +2080,30 @@
       const numFormatted = String(parseInt(document.getElementById('flashGenNumber')?.value || '1', 10) || 1).padStart(2, '0');
       document.getElementById('flashAutoNumBadge').textContent = `الرقم التلقائي: ${numFormatted}`;
 
-      const hasCustomBg = Boolean(adminConfig.customFlashTemplateBg);
-      const hasCustomDocx = Boolean(adminConfig.customFlashDocxBase64);
+      const mode = adminConfig.flashTemplateMode || (adminConfig.customFlashTemplateBg ? 'custom_uploaded' : 'default_blue');
+      const sel = document.getElementById('flashTemplateModeSelect');
+      if (sel) sel.value = mode;
+
       const statusLbl = document.getElementById('flashTemplateStatusLabel');
       if (statusLbl) {
-        if (hasCustomDocx) statusLbl.textContent = `✅ قالب Word الفارغ المعتمد: ${adminConfig.customFlashDocxName} — انقر على أي مربع فوق الورقة للكتابة أو اسحبه لتغيير مكانه`;
-        else if (hasCustomBg) statusLbl.textContent = '✅ خلفية A4 المرفوعة مفعّلة — اسحب مربعات النصوص والصور بحرية فوقها';
-        else statusLbl.textContent = '💡 اسحب أي مربع (العنوان، النص الأول، الصور، النص الثاني) بالماوس لتغيير مكانه، أو انقر بداخله للكتابة مباشرة.';
+        if (mode === 'blank_word') statusLbl.textContent = '📄 وضع صفحة Word البيضاء الحرة مفعّل — أضف مربعات نصوص (Zone de texte) وصور بحرية تامة.';
+        else if (mode === 'custom_uploaded') statusLbl.textContent = `✅ نموذجك الخاص مفعّل (${adminConfig.customFlashDocxName || 'ورقة النموذج المرفوعة'}) — حرّك النصوص والصور فوقه بحرية.`;
+        else statusLbl.textContent = '💡 القالب الأزرق الافتراضي مفعّل — انقر داخل أي مربع للكتابة أو اسحبه لتغيير مكانه.';
       }
 
       const bgLayer = document.getElementById('flashCanvasBgLayer');
       if (bgLayer) {
-        bgLayer.innerHTML = hasCustomBg
-          ? `<img src="${adminConfig.customFlashTemplateBg}" style="width:100%;height:1123px;object-fit:fill;display:block;" />`
-          : `<img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:175px;object-fit:cover;display:block;" />`;
-      }
-
-      const photosGrid = document.getElementById('flashCanvasPhotosGrid');
-      if (photosGrid) {
-        if (flashGenPhotosDataUrls.length > 0) {
-          const rows = [];
-          for (let i = 0; i < flashGenPhotosDataUrls.length; i += 2) {
-            const p1 = flashGenPhotosDataUrls[i], p2 = flashGenPhotosDataUrls[i + 1];
-            rows.push(`<tr>
-              <td style="width:${p2 ? '50%' : '100%'};padding:4px;"><img src="${p1}" style="width:100%;height:185px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></td>
-              ${p2 ? `<td style="width:50%;padding:4px;"><img src="${p2}" style="width:100%;height:185px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></td>` : ''}
-            </tr>`);
-          }
-          photosGrid.innerHTML = `<table style="width:100%;border-collapse:collapse;">${rows.join('')}</table>`;
+        if (mode === 'blank_word') {
+          bgLayer.innerHTML = `<div style="width:100%;height:1123px;background:#ffffff;"></div>`;
+        } else if (mode === 'custom_uploaded' && adminConfig.customFlashTemplateBg) {
+          bgLayer.innerHTML = `<img src="${adminConfig.customFlashTemplateBg}" style="width:100%;height:1123px;object-fit:fill;display:block;" />`;
         } else {
-          photosGrid.innerHTML = `<div onclick="document.getElementById('flashGenPhotosInput').click()" style="border:2px dashed #0284c7;background:rgba(240,249,255,0.85);border-radius:12px;padding:34px;text-align:center;color:#0369a1;font-weight:800;cursor:pointer;">📸 انقر هنا لإدراج الصور الميدانية (1 إلى 4 صور) أو اسحب هذا الإطار لتغيير مكانه</div>`;
+          bgLayer.innerHTML = `<img src="${getDefaultFlashHeaderUri()}" style="width:100%;max-height:175px;object-fit:cover;display:block;" />`;
         }
       }
 
       renderFlashFooterLayer();
+      applySavedCanvasBoxesPositions();
     };
 
     window.saveFlashInfeauToPlatform = function () {
