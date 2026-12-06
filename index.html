@@ -671,36 +671,33 @@
           <div class="card panel no-print flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="badge badge-blue">⚡ استوديو Flash Inf'EAU التفاعلي (سحب وإفلات حر + Word + Canva)</span>
+                <span class="badge badge-blue">⚡ استوديو Flash Inf'EAU المرئي الحي (Word + Canva + سحب وإفلات)</span>
                 <span id="flashAutoNumBadge" class="badge bg-emerald-100 text-emerald-800 border border-emerald-300">الرقم التلقائي: 01</span>
               </div>
-              <h2 class="text-xl font-extrabold text-slate-900 mt-1">صمّم نشريتك مباشرة على الورقة بالسحب والإفلات أو ارفع قالب Word جاهز</h2>
-              <p class="text-xs text-slate-600 mt-0.5">اسحب أي عنصر على الورقة بالماوس لتغيير مكانه، انقر فوق النص للكتابة مباشرة، ارفع نموذج Word فارغ، أو استورد أرشيفك القديم.</p>
+              <h2 class="text-xl font-extrabold text-slate-900 mt-1">تصميم ومعاينة نشرية Flash Inf'EAU مباشرة على ورقة A4</h2>
+              <p class="text-xs text-slate-600 mt-0.5">انقر داخل أي مربع في الورقة للكتابة أو التعديل مباشرة، اسحب العناصر بالماوس لتغيير موضعها، أو ارفع قالب Word الفارغ (.docx).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <a href="https://www.canva.com/create/newsletters/" target="_blank" rel="noopener" class="btn btn-sm bg-gradient-to-l from-purple-600 to-indigo-600 text-white shadow-sm">
                 🎨 فتح واجهة Canva للتصميم
               </a>
               <label class="btn btn-outline btn-sm cursor-pointer border-sky-400 text-[#0b6ea1]">
-                <span>📘 رفع نموذج Word فارغ (.docx)</span>
+                <span>📘 رفع قالب Word فارغ (.docx)</span>
                 <input type="file" accept=".docx" class="hidden" onchange="uploadCustomFlashDocxTemplate(event)" />
               </label>
               <label class="btn btn-outline btn-sm cursor-pointer">
-                <span>🖼️ رفع خلفية A4 (من Canva)</span>
+                <span>🖼️ رفع خلفية A4 جاهزة</span>
                 <input type="file" accept="image/*" class="hidden" onchange="uploadCustomFlashAsset(event, 'template_bg')" />
               </label>
-              <label class="btn btn-sm bg-amber-600 text-white cursor-pointer">
-                <span>📥 استيراد أرشيف Word قديم</span>
-                <input type="file" accept=".docx,.doc" multiple class="hidden" onchange="importFlashArchiveWordFiles(event)" />
-              </label>
+              <button type="button" onclick="resetCustomFlashAssets()" class="btn btn-outline btn-sm text-rose-600">↺ القالب الافتراضي</button>
               <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-ghost btn-sm">جدول Flache InF'Eau</button>
             </div>
           </div>
 
-          <!-- Interactive Canva-Like Formatting & Element Toolbar -->
-          <div class="card p-3 no-print flex flex-wrap items-center justify-between gap-3 bg-white border-2 border-sky-200">
+          <!-- Interactive Formatting & Controls Toolbar -->
+          <div class="card p-3.5 no-print flex flex-wrap items-center justify-between gap-3 bg-white border-2 border-sky-200">
             <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span class="font-extrabold text-[#0b6ea1]">🛠️ أدوات الورقة التفاعلية:</span>
+              <span class="font-extrabold text-[#0b6ea1]">🛠️ خصائص النشرية:</span>
               <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl">
                 <label class="font-bold text-slate-700">التاريخ:</label>
                 <input type="date" id="flashGenDate" onchange="onFlashDateOrNumberChange()" class="bg-white border rounded px-2 py-0.5 font-bold" />
@@ -727,9 +724,9 @@
                 <option value="22">عنوان 22px</option>
               </select>
               <input type="color" id="flashThemeColorPicker" value="#0284c7" onchange="applyFlashBarColor(this.value)" class="h-7 w-8 rounded border cursor-pointer" title="لون شريط العنوان" />
-              <button type="button" onclick="resetCanvasBoxesPositions()" class="btn btn-outline btn-sm" title="إعادة ترتيب العناصر">↺ ضبط تلقائي</button>
-              <button type="button" onclick="saveFlashInfeauToPlatform()" class="btn btn-success btn-sm">💾 حفظ واعتماد</button>
-              <button type="button" onclick="downloadFlashInfeauWordDoc()" class="btn btn-primary btn-sm">📄 تصدير Word</button>
+              <button type="button" onclick="resetCanvasBoxesPositions()" class="btn btn-outline btn-sm" title="إعادة ترتيب العناصر">↺ ترتيب العناصر</button>
+              <button type="button" onclick="saveFlashInfeauToPlatform()" class="btn btn-success btn-sm">💾 حفظ في الجدول والأرشيف</button>
+              <button type="button" onclick="downloadFlashInfeauWordDoc()" class="btn btn-primary btn-sm">📄 تحميل Word (.doc/.docx)</button>
               <button type="button" onclick="printFlashInfeauSheet()" class="btn btn-sm bg-slate-900 text-white">🖨️ طباعة A4</button>
             </div>
           </div>
@@ -737,7 +734,7 @@
           <p id="flashTemplateStatusLabel" class="text-xs font-bold text-emerald-700 px-1"></p>
 
           <!-- Main Interactive A4 Visual Canvas Workspace -->
-          <div class="bg-slate-200/75 p-4 sm:p-6 rounded-3xl border border-slate-300 overflow-x-auto">
+          <div class="bg-slate-200/80 p-4 sm:p-6 rounded-3xl border border-slate-300 overflow-x-auto">
             <div id="flashA4LivePreview" class="flash-a4-sheet">
               <!-- Background / Header Layer -->
               <div id="flashCanvasBgLayer" class="w-full h-full pointer-events-none"></div>
@@ -754,7 +751,7 @@
               <div id="box_text1" class="canvas-draggable-box" style="top:255px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_text1')">
                 <span class="canvas-box-handle">✥ اسحب النص الأول</span>
                 <div id="flashCanvasLeadText" contenteditable="true" onmousedown="event.stopPropagation()" oninput="syncCanvasEditsToState()"
-                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.82);border-radius:6px;"
+                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.85);border-radius:6px;"
                   class="canvas-editable-area">في إطار التواصل الدائم مع المواطنين وإطلاعهم على مختلف البرامج والإجراءات المتخذة لتحسين الخدمة العمومية... انقر هنا لتعديل النص الأول.</div>
               </div>
 
@@ -768,7 +765,7 @@
               <div id="box_text2" class="canvas-draggable-box" style="top:795px; left:36px; width:722px;" onmousedown="startCanvasDrag(event, 'box_text2')">
                 <span class="canvas-box-handle">✥ اسحب النص الثاني</span>
                 <div id="flashCanvasClosingText" contenteditable="true" onmousedown="event.stopPropagation()" oninput="syncCanvasEditsToState()"
-                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.82);border-radius:6px;"
+                  style="font-size:15px;line-height:1.9;text-align:justify;font-weight:700;color:#0f172a;padding:6px 8px;background:rgba(255,255,255,0.85);border-radius:6px;"
                   class="canvas-editable-area">انقر هنا لإضافة الفقرة الختامية أو تفاصيل النشاط...</div>
               </div>
 
@@ -780,19 +777,37 @@
             </div>
           </div>
 
-          <!-- Dedicated Filterable Archive Section by Date & Period -->
+          <!-- Dedicated Filterable Archive Section Matching Platform Period Filters -->
           <div class="card panel no-print space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-base font-extrabold text-slate-900">🗂️ أرشيف Flash Inf'EAU المفلتر بالتواريخ والمدة</h3>
-                <p class="text-xs text-slate-500">حدد المدة الزمنية (من تاريخ إلى غاية أو بالشهر) لاستعراض وتعديل أو تصدير أرشيف الفلاش أنفو.</p>
+                <h3 class="text-base font-extrabold text-slate-900">🗂️ أرشيف Flash Inf'EAU (مفلتر حسب الفترة الزمنية مثل بقية الصفحات)</h3>
+                <p class="text-xs text-slate-500">استورد ملفات Word القديمة (.docx / .doc)، أو فلتر الأرشيف باليوم، الشهر، الثلاثي، أو السنة واضغط على أي عنوان لمعاينته كملف Word.</p>
               </div>
-              <span id="flashArchiveFilteredBadge" class="badge badge-blue">0 نشرية في المدة المحددة</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="flashArchiveFilteredBadge" class="badge badge-blue">0 نشرية في الفترة المحددة</span>
+                <label class="btn btn-sm bg-amber-600 text-white cursor-pointer">
+                  <span>📥 استيراد أرشيف Word (.docx/.doc)</span>
+                  <input type="file" accept=".docx,.doc" multiple class="hidden" onchange="importFlashArchiveWordFiles(event)" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Period Presets Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <span class="text-xs font-extrabold text-slate-700">تحديد سريع للفترة:</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="applyFlashArchivePeriodPreset('today')" class="btn btn-outline btn-sm">اليوم</button>
+                <button type="button" onclick="applyFlashArchivePeriodPreset('month')" class="btn btn-outline btn-sm">هذا الشهر</button>
+                <button type="button" onclick="applyFlashArchivePeriodPreset('quarter')" class="btn btn-outline btn-sm">الثلاثي الحالي</button>
+                <button type="button" onclick="applyFlashArchivePeriodPreset('year')" class="btn btn-outline btn-sm">السنة الحالية</button>
+                <button type="button" onclick="applyFlashArchivePeriodPreset('all')" class="btn btn-ghost btn-sm">الكل</button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#f4f9fc] p-3.5 rounded-2xl border border-sky-200">
               <div>
-                <label class="block text-xs font-bold text-[#108bca] mb-1">فلترة سريعة بالشهر:</label>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">الشهر (Mois):</label>
                 <select id="flashArchMonth" onchange="applyFlashArchiveMonthPreset()" class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-extrabold">
                   <option value="">-- كل الأشهر --</option>
                   <option value="01">01 - جانفي</option><option value="02">02 - فيفري</option><option value="03">03 - مارس</option>
@@ -802,17 +817,17 @@
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-[#108bca] mb-1">السنة:</label>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">السنة (Année):</label>
                 <select id="flashArchYear" onchange="applyFlashArchiveMonthPreset()" class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-extrabold">
                   <option value="2026" selected>2026</option><option value="2025">2025</option><option value="2027">2027</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">من تاريخ:</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">من تاريخ (Du):</label>
                 <input type="date" id="flashArchStart" oninput="renderFlashArchiveTable()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">إلى غاية:</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">إلى غاية (Au):</label>
                 <input type="date" id="flashArchEnd" oninput="renderFlashArchiveTable()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
               </div>
               <div>
@@ -966,7 +981,8 @@
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="btn btn-primary btn-sm">1. مصمم قوالب Excel الرسمية</button>
         <button type="button" id="tabBtnUsers" onclick="switchControlTab('users')" class="btn btn-outline btn-sm">2. طلبات الحسابات والمستخدمون</button>
-        <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="btn btn-outline btn-sm">3. الربط السحابي (Firebase)</button>
+        <button type="button" id="tabBtnGlobalSettings" onclick="switchControlTab('globalSettings')" class="btn btn-outline btn-sm">3. إعدادات الوحدة والفلاش أنفو</button>
+        <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="btn btn-outline btn-sm">4. الربط السحابي (Firebase)</button>
       </div>
 
       <div class="overflow-auto flex-1 space-y-4 pr-1">
@@ -1040,7 +1056,60 @@
           <div id="usersApprovalTableContainer" class="overflow-x-auto bg-white rounded-xl border border-slate-200"></div>
         </div>
 
-        <!-- Tab 3: Cloud Sync -->
+        <!-- Tab 3: Master Platform & Flash Inf'Eau Settings -->
+        <div id="controlTabGlobalSettings" class="hidden space-y-4">
+          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-4">
+            <div>
+              <h5 class="text-sm font-extrabold text-[#0b6ea1]">🎛️ التحكم الشامل في بيانات المؤسسة، القوالب، وإعدادات المنصة</h5>
+              <p class="text-xs text-slate-600 mt-0.5">أي تعديل تحفظه هنا يُطبّق فوراً على الترويسات الرسمية، الحصائل، واستوديو Flash Inf'EAU.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المؤسسة بالعربية:</label>
+                <input type="text" id="ctrlOrgNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوحدة بالعربية:</label>
+                <input type="text" id="ctrlUnitNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المنطقة بالعربية:</label>
+                <input type="text" id="ctrlZoneNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوحدة بالفرنسية (Excel &amp; Docs):</label>
+                <input type="text" id="ctrlUnitNameFr" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الأخضر لمركز الاستقبال CATO:</label>
+                <input type="text" id="ctrlGreenPhone" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">عدد متابعي صفحة فيسبوك الافتراضي:</label>
+                <input type="number" id="ctrlFbFollowers" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-sky-200">
+              <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <label class="block text-xs font-extrabold text-[#0b6ea1]">🖼️ شعار ترويسة Flash Inf'EAU الافتراضي:</label>
+                <input type="file" accept="image/*" onchange="uploadCustomFlashAsset(event, 'header')" class="text-xs font-bold" />
+              </div>
+              <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <label class="block text-xs font-extrabold text-[#0b6ea1]">💧 شعار المؤسسة (ADE) في التذييل:</label>
+                <input type="file" accept="image/*" onchange="uploadCustomFlashAsset(event, 'logo')" class="text-xs font-bold" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <button type="button" onclick="resetCustomFlashAssets()" class="btn btn-outline btn-sm text-rose-600">استعادة الشعارات والقوالب الافتراضية</button>
+              <button type="button" onclick="saveGlobalPlatformSettings()" class="btn btn-success btn-sm">💾 حفظ واعتماد الإعدادات الشاملة</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Cloud Sync -->
         <div id="controlTabCloud" class="hidden space-y-4">
           <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
             <textarea id="firebaseConfigInput" rows="5" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono"></textarea>
@@ -1164,6 +1233,11 @@
     let records = [];
     let monthObsMap = {};
     let adminConfig = {
+      orgNameAr: 'المؤسسة العمومية الجزائرية للمياه',
+      unitNameAr: 'وحدة برج بوعريريج',
+      zoneNameAr: 'منطقة سطيف',
+      unitNameFr: 'ADE BORDJ BOU ARRERIDJ',
+      greenPhone: '1593',
       fbTotalFollowers: 16631,
       customFields: {},
       customSheets: [],
@@ -1768,7 +1842,7 @@
             <td style="text-align:right;vertical-align:middle;">
               ${!hasCustomBg ? `<table><tr>
                 <td style="padding-left:10px;"><img src="${getDefaultAdeLogoUri()}" style="width:48px;height:56px;object-fit:contain;" /></td>
-                <td style="font-size:14px;font-weight:800;color:${barColor};line-height:1.45;">الجزائرية للمياه<br/>وحدة برج بوعريريج</td>
+                <td style="font-size:14px;font-weight:800;color:${barColor};line-height:1.45;">${escapeHtml(adminConfig.orgNameAr || 'الجزائرية للمياه')}<br/>${escapeHtml(adminConfig.unitNameAr || 'وحدة برج بوعريريج')}</td>
               </tr></table>` : ''}
             </td>
             <td style="text-align:left;vertical-align:middle;font-size:15px;font-weight:800;color:${barColor};line-height:1.6;">
@@ -1779,20 +1853,25 @@
       `;
     }
 
-    window.openFlashGeneratorView = function () {
-      activeSheetId = null;
-      currentSpecialView = 'flash_generator';
-      closeSidebar();
-      renderSidebarNav();
-      ['homeView', 'sheetView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id).classList.add('hidden'));
-      document.getElementById('flashGeneratorView').classList.remove('hidden');
-      document.getElementById('btnBackHome').classList.remove('hidden');
+    window.applyFlashArchivePeriodPreset = function (preset) {
+      const now = new Date();
+      const yyyy = now.getFullYear(), mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
+      const today = `${yyyy}-${mm}-${dd}`;
+      let s = '', e = '';
+      if (preset === 'today') { s = today; e = today; }
+      else if (preset === 'month') {
+        const lastDay = new Date(yyyy, now.getMonth() + 1, 0).getDate();
+        s = `${yyyy}-${mm}-01`; e = `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`;
+      } else if (preset === 'quarter') {
+        const qS = Math.floor(now.getMonth() / 3) * 3, qE = qS + 2;
+        s = `${yyyy}-${String(qS + 1).padStart(2, '0')}-01`;
+        e = `${yyyy}-${String(qE + 1).padStart(2, '0')}-${String(new Date(yyyy, qE + 1, 0).getDate()).padStart(2, '0')}`;
+      } else if (preset === 'year') { s = `${yyyy}-01-01`; e = `${yyyy}-12-31`; }
 
-      const today = getTodayStr();
-      const dateInput = document.getElementById('flashGenDate');
-      if (!dateInput.value) dateInput.value = today;
-      document.getElementById('flashGenNumber').value = getNextAnnualFlashNumber(dateInput.value.slice(0, 4));
-      renderFlashInfeauPreview();
+      document.getElementById('flashArchStart').value = s;
+      document.getElementById('flashArchEnd').value = e;
+      const mSel = document.getElementById('flashArchMonth');
+      if (mSel) mSel.value = preset === 'month' ? mm : '';
       renderFlashArchiveTable();
     };
 
@@ -2964,8 +3043,46 @@
       loadSheetDesignerConfig();
       renderAdminSheetFieldsList();
       renderUsersApprovalTable();
+      loadGlobalPlatformSettingsForm();
       switchControlTab('schema');
       document.getElementById('controlRoomModal')?.classList.remove('hidden');
+    };
+
+    window.closeControlRoom = function () {
+      document.getElementById('controlRoomModal')?.classList.add('hidden');
+    };
+
+    window.switchControlTab = function (tab) {
+      ['schema', 'users', 'globalSettings', 'cloud'].forEach((t) => {
+        const el = document.getElementById(`controlTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (el) el.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (btn) btn.className = t === tab ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      });
+    };
+
+    function loadGlobalPlatformSettingsForm() {
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      setVal('ctrlOrgNameAr', adminConfig.orgNameAr || 'المؤسسة العمومية الجزائرية للمياه');
+      setVal('ctrlUnitNameAr', adminConfig.unitNameAr || 'وحدة برج بوعريريج');
+      setVal('ctrlZoneNameAr', adminConfig.zoneNameAr || 'منطقة سطيف');
+      setVal('ctrlUnitNameFr', adminConfig.unitNameFr || 'ADE BORDJ BOU ARRERIDJ');
+      setVal('ctrlGreenPhone', adminConfig.greenPhone || '1593');
+      setVal('ctrlFbFollowers', adminConfig.fbTotalFollowers || 16631);
+    }
+
+    window.saveGlobalPlatformSettings = function () {
+      const getVal = (id) => document.getElementById(id)?.value.trim() || '';
+      adminConfig.orgNameAr = getVal('ctrlOrgNameAr') || adminConfig.orgNameAr;
+      adminConfig.unitNameAr = getVal('ctrlUnitNameAr') || adminConfig.unitNameAr;
+      adminConfig.zoneNameAr = getVal('ctrlZoneNameAr') || adminConfig.zoneNameAr;
+      adminConfig.unitNameFr = getVal('ctrlUnitNameFr') || adminConfig.unitNameFr;
+      adminConfig.greenPhone = getVal('ctrlGreenPhone') || adminConfig.greenPhone;
+      adminConfig.fbTotalFollowers = Number(document.getElementById('ctrlFbFollowers')?.value || 16631);
+      persistLocalCache();
+      renderFlashInfeauPreview();
+      refreshAllViews();
+      showToast('تم حفظ وتطبيق الإعدادات الشاملة للمنصة بنجاح!', 'success');
     };
 
     window.closeControlRoom = function () {
