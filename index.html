@@ -649,22 +649,6 @@
           </div>
         </section>
 
-        <!-- ==================== FLASH INF'EAU STUDIO & ARCHIVE VIEW ==================== -->
-        <section id="flashGeneratorView" class="hidden space-y-5">
-          <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-              <span class="badge badge-blue">⚡ استوديو وأرشيف Flash Inf'EAU القابل للضبط الحر</span>
-              <h2 class="text-xl font-extrabold text-slate-900 mt-1">رفع الورقة النموذجية، ضبط أماكن النصوص والصور، والأرشيف الزمني</h2>
-              <p class="text-xs text-slate-600 mt-0.5">ارفع صورة ورقتك النموذجية، حدد بدقة مكان العنوان، النص الأول، الصور، النص الثاني، والرقم (01، 02...)، وفلتر الأرشيف بالتواريخ والمدة.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="openSheet('flache_infeau')" class="btn btn-outline btn-sm">عرض جدول Flache InF'Eau</button>
-              <label class="btn btn-sm bg-amber-600 text-white cursor-pointer">
-                <span>📥 استيراد أرشيف ملفات Word (.docx/.doc)</span>
-                <input type="file" accept=".docx,.doc" multiple class="hidden" onchange="importFlashArchiveWordFiles(event)" />
-              </label>
-              <button type="button" onclick="saveFlashInfeauToPlatform()" class="btn btn-success btn-sm">💾 حفظ في الجدول والسحابة</button>
-              <button type="button" onclick="downloadFlashInfeauWordDoc()" class="btn btn-primary btn-sm">📄 تحميل بصيغة Word (.doc)</button>
         <!-- ==================== FLASH INF'EAU VISUAL STUDIO & ARCHIVE VIEW ==================== -->
         <section id="flashGeneratorView" class="hidden space-y-5">
           <!-- Top Studio Action Bar -->
@@ -2577,6 +2561,31 @@
     };
 
     window.setSubViewMode = function (mode) { subViewMode = mode; renderActiveWorkspace(); };
+
+    window.openFlashGeneratorView = function () {
+      activeSheetId = null;
+      currentSpecialView = 'flash_generator';
+      closeSidebar();
+      renderSidebarNav();
+
+      ['homeView', 'sheetView', 'excelLabView', 'presentationView'].forEach((id) => {
+        document.getElementById(id)?.classList.add('hidden');
+      });
+      document.getElementById('flashGeneratorView')?.classList.remove('hidden');
+      document.getElementById('btnBackHome')?.classList.remove('hidden');
+
+      const today = getTodayStr();
+      const dateInput = document.getElementById('flashGenDate');
+      if (dateInput && !dateInput.value) dateInput.value = today;
+
+      const yr = (dateInput?.value || today).slice(0, 4);
+      const numInput = document.getElementById('flashGenNumber');
+      if (numInput) numInput.value = getNextAnnualFlashNumber(yr);
+
+      renderFlashInfeauPreview();
+      renderFlashArchiveTable();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     // ==================== FORMS & TABLE DEFINITIONS ====================
     function getSheetFieldDefinitions(sheetId) {
