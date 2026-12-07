@@ -399,6 +399,7 @@
           <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="font-bold text-slate-600">أدوات إضافية:</span>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="cleanImportedNoiseRows()" class="btn btn-sm bg-amber-500 hover:bg-amber-600 text-white">🧹 حذف صفوف الأشهر والعناوين والإمضاءات الزائدة</button>
               <button onclick="seedSampleData2026(true)" class="btn btn-ghost btn-sm">+ تعبئة بيانات 2026 النموذجية</button>
               <button onclick="exportBackupJSON()" class="btn btn-outline btn-sm">نسخة احتياطية JSON</button>
               <label class="btn btn-outline btn-sm cursor-pointer">
@@ -2353,7 +2354,8 @@
         table.classList.add('data-table');
         document.getElementById('tableToolbar').innerHTML = `
           <span class="text-xs font-extrabold">الجدول الرسمي المعتمد</span>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm bg-amber-500 hover:bg-amber-600 text-white" onclick="cleanImportedNoiseRows()">🧹 حذف صفوف الأشهر والعناوين الزائدة</button>
             <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
             <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
           </div>
@@ -2992,8 +2994,41 @@
             const isHeaderOrSignatureNoise = (txt) => {
               const s = String(txt || '').toLowerCase().trim();
               if (!s) return false;
-              return /republique|algerienne|algérienne|algerienne des eaux|zone de setif|zone de sétif|unite de bordj|unité de bordj|cellule de communication|le directeur|chef de cellule|chef de service|الجمهورية الجزائرية|الجزائرية للمياه|منطقة سطيف|وحدة برج بوعريريج|خلية الاتصال|مدير الوحدة|رئيس خلية|الإمضاء|الختم|tableau mensuel|bilan trimest|bilan mensuel|période du|periode du/i.test(s);
+              if (/republique|algerienne|algérienne|algerienne des eaux|zone de setif|zone de sétif|unite de bordj|unité de bordj|cellule de communication|le directeur|chef de cellule|chef de service|الجمهورية الجزائرية|الجزائرية للمياه|منطقة سطيف|وحدة برج بوعريريج|خلية الاتصال|مدير الوحدة|رئيس خلية|الإمضاء|الختم|tableau mensuel|bilan trimest|bilan mensuel|période du|periode du/i.test(s)) return true;
+              // Match standalone month separator rows like "Janvier 2026", "Février", "Mars 2026", "جانفي 2026"
+              const cleanMonthCheck = s.replace(/[\d\-\/\.\s:]/g, '');
+              if (/^(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre|جانفي|فيفري|مارس|أفريل|افريل|ماي|جوان|جويلية|أوت|اوت|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|mois|الشهر)$/i.test(cleanMonthCheck)) return true;
+              return false;
             };
+// ... existing code ... -->
+    window.cleanImportedNoiseRows = function () {
+      const noiseRegex = /republique|algerienne|algérienne|algerienne des eaux|zone de setif|zone de sétif|unite de bordj|unité de bordj|cellule de communication|le directeur|chef de cellule|chef de service|الجمهورية الجزائرية|الجزائرية للمياه|منطقة سطيف|وحدة برج بوعريريج|خلية الاتصال|مدير الوحدة|رئيس خلية|الإمضاء|الختم|^total\b|^المجموع\b|tableau mensuel|bilan trimest|bilan mensuel/i;
+      const monthOnlyRegex = /^(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre|جانفي|فيفري|مارس|أفريل|افريل|ماي|جوان|جويلية|أوت|اوت|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|mois|الشهر)$/i;
+      const repeatedHeaderRegex = /^(chaine de radio|intitul[ée] de l['’]émission|organisme de presse|titre de l['’]article|type de publication|intitul[ée] du f|th[èe]me du f|th[èe]me trait[ée]|canal de diffusion|nombre de passage|temps de passage|date de diffusion|date de parution|tonalit[ée]|observation|folowers|followers|r[ée]activit[ée]|r[ée]ponses|reportage y)/i;
+
+      const toDelete = records.filter((r) => {
+        if (r.sheetId === 'bilan_cato') return false;
+        const vals = Object.entries(r.data || {})
+          .filter(([k]) => !['date', 'unite', 'source'].includes(k))
+          .map(([, v]) => String(v || '').trim())
+          .filter(Boolean);
+        if (vals.length === 0) return true;
+        const joined = vals.join(' ');
+        if (noiseRegex.test(joined)) return true;
+        // Check if row is just a month banner (e.g., "Janvier 2026" or "فيفري")
+        const nonNumericVals = vals.filter((v) => !/^\d+$/.test(v));
+        if (nonNumericVals.length > 0 && nonNumericVals.every((v) => monthOnlyRegex.test(v.replace(/[\d\-\/\.\s:]/g, '')))) return true;
+        // Check if row is a repeated table column header
+        if (nonNumericVals.some((v) => repeatedHeaderRegex.test(v))) return true;
+        return false;
+      });
+      if (toDelete.length === 0) {
+        showToast('الجداول نظيفة تماماً من صفوف الأشهر والعناوين!', 'success');
+        return;
+      }
+      toDelete.forEach((r) => deleteRecordFromStore(r.id));
+      showToast(`تم حذف (${toDelete.length}) صف من الأشهر والعناوين والترويسات الزائدة بنجاح!`, 'success');
+    };
 
             const knownHeaderKeywords = [
               'date', 'تاريخ', 'chaine', 'chaîne', 'emission', 'émission', 'passage', 'temps', 'source', 'observation', 'obs',
