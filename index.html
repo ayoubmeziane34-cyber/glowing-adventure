@@ -390,17 +390,8 @@
                   </button>
                 </div>
 
-                <button type="button" onclick="openWordBilanModal()" class="btn bg-slate-800 text-white text-xs py-2.5">
-                  حصيلة النشاطات Word (.doc)
-                </button>
-
-                <label class="btn btn-ghost text-xs py-2.5 cursor-pointer">
-                  <span>استيراد Excel (.xlsx)</span>
-                  <input type="file" accept=".xlsx,.xls" class="hidden" onchange="importWorkbookXLSX(event)" />
-                </label>
-              </div>
-            </div>
-          </div>
+          <!-- Smart Platform Health & Diagnostics Center -->
+          <section id="platformDiagnosticsSection" class="card panel border-2 border-sky-200 bg-gradient-to-l from-white to-[#f4f9fc] space-y-4"></section>
 
           <section id="analyticsSection"></section>
           <div id="sheetsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -1699,91 +1690,335 @@
       renderHomeCards();
       renderSidebarNav();
       renderAnalytics();
+      renderPlatformDiagnostics();
       if (activeSheetId) renderActiveWorkspace();
+    }
+
+    // ==================== HOME CARDS, SIDEBAR & ANALYTICS ====================
+    window.navigateHome = function () {
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+      if (isComplaintsOnly) {
+        openSheet('registre_reclamations');
+        return;
+      }
+      activeSheetId = null;
+      currentSpecialView = null;
+      closeSidebar();
+      ['sheetView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('homeView')?.classList.remove('hidden');
+      document.getElementById('btnBackHome')?.classList.add('hidden');
+      renderSidebarNav();
+      refreshAllViews();
+    };
+
+    function renderHomeCards() {
+      const grid = document.getElementById('sheetsGrid');
+      if (!grid) return;
+      const allSheets = getAllSheetsMeta();
+      const q = (homeQuery || '').trim().toLowerCase();
+
+      const filteredSheets = allSheets.filter((s) => {
+        if (!q) return true;
+        return `${s.excelName} ${s.titleAr} ${s.desc}`.toLowerCase().includes(q);
+      });
+
+      grid.innerHTML = filteredSheets.map((s) => {
+        const count = s.id === 'bilan_trimest'
+          ? filterByDateAndKeyword('bilan_cato', false).length
+          : filterByDateAndKeyword(s.id, false).length;
+        const isReclamations = s.id === 'registre_reclamations';
+        return `
+          <div onclick="openSheet('${s.id}')" class="card panel cursor-pointer hover:border-[#108bca] hover:shadow-md transition group flex flex-col justify-between gap-3 ${isReclamations ? 'border-amber-300 bg-amber-50/30' : ''}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="w-11 h-11 rounded-2xl ${isReclamations ? 'bg-amber-100 text-amber-700' : 'bg-[#e6f4fb] text-[#108bca]'} flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                ${s.icon}
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                ${count} سجل
+              </span>
+            </div>
+            <div>
+              <span dir="ltr" class="inline-block text-[11px] font-extrabold text-[#0b6ea1] bg-sky-50 px-2 py-0.5 rounded mb-1">${escapeHtml(s.excelName)}</span>
+              <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-[#108bca] transition">${escapeHtml(s.titleAr)}</h3>
+              <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(s.desc)}</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-[#108bca]">
+              <span>فتح الجدول والإدخال</span>
+              <span>←</span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderSidebarNav() {
       const nav = document.getElementById('sidebarNav');
       if (!nav) return;
       const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
-      const allSheets = isComplaintsOnly
+      const sheets = isComplaintsOnly
         ? getAllSheetsMeta().filter((s) => s.id === 'registre_reclamations')
         : getAllSheetsMeta();
 
-      let html = isComplaintsOnly
-        ? `<div class="sidebar-section-title">فضاء عمال استقبال الشكاوى</div>`
-        : `
-          <button type="button" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}" onclick="navigateHome()">
-            <span class="nav-icon">🏠</span><span>لوحة القيادة</span><span class="nav-count">${records.length}</span>
+      nav.innerHTML = `
+        ${!isComplaintsOnly ? `
+          <div class="sidebar-section-title">التنقل العام</div>
+          <button type="button" onclick="navigateHome()" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}">
+            <span class="nav-icon">🏠</span>
+            <span>لوحة القيادة الرئيسية</span>
           </button>
-          <div class="sidebar-section-title">الجداول المعتمدة (${allSheets.length})</div>
-        `;
-      allSheets.forEach((s) => {
-        const count = (s.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(s.id, false)).length;
-        html += `
-          <button type="button" class="sidebar-link ${activeSheetId === s.id ? 'active' : ''}" onclick="openSheet('${s.id}')">
-            <span class="nav-icon">${s.icon}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.titleAr)}</span>
-            <span class="nav-count">${count}</span>
+          <button type="button" onclick="openExcelLabView()" class="sidebar-link ${currentSpecialView === 'excel_lab' ? 'active' : ''}">
+            <span class="nav-icon">📗</span>
+            <span>ورقة Excel الحرة</span>
           </button>
-        `;
-      });
-      nav.innerHTML = html;
+          <button type="button" onclick="openPresentationView()" class="sidebar-link ${currentSpecialView === 'presentation' ? 'active' : ''}">
+            <span class="nav-icon">📽️</span>
+            <span>العرض التقديمي</span>
+          </button>
+        ` : ''}
+        <div class="sidebar-section-title">الجداول والسجلات المعتمدة</div>
+        ${sheets.map((s) => {
+          const cnt = s.id === 'bilan_trimest'
+            ? records.filter((r) => r.sheetId === 'bilan_cato').length
+            : records.filter((r) => r.sheetId === s.id).length;
+          return `
+            <button type="button" onclick="openSheet('${s.id}')" class="sidebar-link ${activeSheetId === s.id ? 'active' : ''}">
+              <span class="nav-icon">${s.icon}</span>
+              <span class="truncate">${escapeHtml(s.excelName)}</span>
+              <span class="nav-count">${cnt}</span>
+            </button>
+          `;
+        }).join('')}
+      `;
     }
 
     function renderAnalytics() {
-      const host = document.getElementById('analyticsSection');
-      if (!host) return;
-      const cato = filterByDateAndKeyword('bilan_cato', false);
-      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
-      const reg = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data[`reg_${k}`] || 0), 0), 0);
-      const trt = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data[`trt_${k}`] || 0), 0), 0);
-      const rate = reg > 0 ? ((trt / reg) * 100).toFixed(1) : '0.0';
+      const box = document.getElementById('analyticsSection');
+      if (!box) return;
+      const catoList = filterByDateAndKeyword('bilan_cato', false);
+      const presseList = filterByDateAndKeyword('veille_presse', false);
+      const flashList = filterByDateAndKeyword('flache_infeau', false);
+      const fbList = filterByDateAndKeyword('facebook', false);
 
-      host.innerHTML = `
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const totalReg = catoList.reduce((sum, r) => sum + keys.reduce((s, k) => s + Number(r.data?.[`reg_${k}`] || 0), 0), 0);
+      const totalTrt = catoList.reduce((sum, r) => sum + keys.reduce((s, k) => s + Number(r.data?.[`trt_${k}`] || 0), 0), 0);
+      const rate = totalReg > 0 ? Math.round((totalTrt / totalReg) * 100) : 0;
+
+      box.innerHTML = `
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-icon bg-sky-100 text-[#108bca]">📊</div><div><div class="kpi-label">إجمالي السجلات</div><div class="kpi-value">${records.length}</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-emerald-100 text-emerald-700">✅</div><div><div class="kpi-label">معالجة شكاوى CATO</div><div class="kpi-value">${rate}%</div><div class="kpi-hint">${trt} / ${reg}</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-amber-100 text-amber-700">⚡</div><div><div class="kpi-label">نشريات Flash Inf'EAU</div><div class="kpi-value">${records.filter((r) => r.sheetId === 'flache_infeau').length}</div></div></div>
-          <div class="kpi-card"><div class="kpi-icon bg-indigo-100 text-indigo-700">📰</div><div><div class="kpi-label">الرصد الإعلامي والرقمي</div><div class="kpi-value">${records.filter((r) => ['radio_tv', 'veille_presse', 'facebook', 'youtube'].includes(r.sheetId)).length}</div></div></div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-sky-100 text-[#0b6ea1] text-xl">📞</div>
+            <div>
+              <p class="kpi-label">مكالمات CATO (1593)</p>
+              <p class="kpi-value">${totalReg}</p>
+              <p class="kpi-hint">المعالجة: ${totalTrt} (${rate}%)</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-emerald-100 text-emerald-700 text-xl">📰</div>
+            <div>
+              <p class="kpi-label">الرصد الصحفي</p>
+              <p class="kpi-value">${presseList.length}</p>
+              <p class="kpi-hint">مقال صحفي مرصود</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-amber-100 text-amber-700 text-xl">⚡</div>
+            <div>
+              <p class="kpi-label">نشرات Flash InF'Eau</p>
+              <p class="kpi-value">${flashList.length}</p>
+              <p class="kpi-hint">نشرية منجزة</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-indigo-100 text-indigo-700 text-xl">📘</div>
+            <div>
+              <p class="kpi-label">منشورات فيسبوك</p>
+              <p class="kpi-value">${fbList.length}</p>
+              <p class="kpi-hint">${Number(adminConfig.fbTotalFollowers || 16631).toLocaleString()} متابع</p>
+            </div>
+          </div>
         </div>
       `;
     }
 
-    function renderHomeCards() {
-      const grid = document.getElementById('sheetsGrid');
-      if (!grid) return;
-      const allSheets = getAllSheetsMeta().filter((s) => !homeQuery || `${s.excelName} ${s.titleAr}`.toLowerCase().includes(homeQuery));
-      grid.innerHTML = allSheets.map((sheet, idx) => {
-        const count = (sheet.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(sheet.id, false)).length;
+    // ==================== SMART PLATFORM HEALTH & DIAGNOSTICS ====================
+    function renderPlatformDiagnostics() {
+      const host = document.getElementById('platformDiagnosticsSection');
+      if (!host) return;
+
+      const allSheets = getAllSheetsMeta();
+      const alerts = [];
+
+      // 1. Check Cloud & Firebase status
+      const isCloudReady = Boolean(firebaseDbInstance && firebaseUser);
+      if (!isCloudReady) {
+        alerts.push({
+          level: 'warning',
+          title: 'المزامنة السحابية غير متصلة حالياً',
+          desc: 'البيانات محفوظة محلياً على هذا الجهاز فقط. لكي تظهر عند جميع العمال، تأكد من الاتصال بالإنترنت وإعدادات Firebase.',
+          actionLabel: 'فتح إعدادات السحابة',
+          actionJs: "openControlRoom(); switchControlTab('cloud');"
+        });
+      }
+
+      // 2. Check pending user approvals
+      const pendingUsers = allPlatformUsers.filter((u) => u.status === 'pending');
+      if (pendingUsers.length > 0) {
+        alerts.push({
+          level: 'warning',
+          title: `يوجد (${pendingUsers.length}) طلب حساب عامل بانتظار موافقتك`,
+          desc: 'لن يتمكن العمال الجدد من إدخال الشكاوى حتى تفعّل حساباتهم وتحدد صلاحياتهم.',
+          actionLabel: 'مراجعة الطلبات وتفعيلها',
+          actionJs: "openControlRoom(); switchControlTab('users');"
+        });
+      }
+
+      // 3. Check unresolved complaints in Registre Réclamations
+      const openComplaints = records.filter((r) => r.sheetId === 'registre_reclamations' && !(r.data?.statut || '').includes('Traitée'));
+      if (openComplaints.length > 0) {
+        alerts.push({
+          level: 'info',
+          title: `توجد (${openComplaints.length}) شكوى قيد المعالجة في سجل الشكاوى`,
+          desc: 'يمكنك متابعتها وتغيير حالتها إلى "معالجة" بضغطة زر واحدة داخل جدول الشكاوى.',
+          actionLabel: 'فتح سجل الشكاوى',
+          actionJs: "openSheet('registre_reclamations');"
+        });
+      }
+
+      // 4. Check records with missing dates or incomplete data
+      const brokenRecords = records.filter((r) => !r.data || !r.data.date || !/^\d{4}-\d{2}-\d{2}$/.test(r.data.date));
+      if (brokenRecords.length > 0) {
+        alerts.push({
+          level: 'error',
+          title: `تم اكتشاف (${brokenRecords.length}) سجل بدون تاريخ صحيح`,
+          desc: 'السجلات التي تفتقر لتاريخ بصيغة صحيحة قد لا تظهر عند الفلترة الشهرية أو الثلاثية.',
+          actionLabel: 'إصلاح التواريخ تلقائياً الآن',
+          actionJs: 'autoRepairBrokenRecordDates();'
+        });
+      }
+
+      // 5. Check empty sheets
+      const emptySheets = allSheets.filter((s) => {
+        if (s.id === 'bilan_trimest') return false;
+        return records.filter((r) => r.sheetId === s.id).length === 0;
+      });
+      if (emptySheets.length > 0) {
+        alerts.push({
+          level: 'info',
+          title: `توجد (${emptySheets.length}) صفحات لا تحتوي على بيانات بعد`,
+          desc: `الصفحات الفارغة حالياً: ${emptySheets.map((s) => s.excelName).join('، ')}. يمكنك تعبئتها يدوياً أو استيرادها من Excel.`,
+          actionLabel: `فتح أول صفحة فارغة (${emptySheets[0].excelName})`,
+          actionJs: `openSheet('${emptySheets[0].id}');`
+        });
+      }
+
+      // 6. Check CATO treated > registered anomalies
+      const catoAnomalies = records.filter((r) => {
+        if (r.sheetId !== 'bilan_cato') return false;
+        const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+        return keys.some((k) => Number(r.data?.[`trt_${k}`] || 0) > Number(r.data?.[`reg_${k}`] || 0));
+      });
+      if (catoAnomalies.length > 0) {
+        alerts.push({
+          level: 'warning',
+          title: `تنبيه منطقي في CATO: عدد الشكاوى المعالجة أكبر من المسجلة في (${catoAnomalies.length}) سجل`,
+          desc: 'يرجى مراجعة أرقام "Nombre traité" و "Nombre enregistré" في صفحة Bilan du cato.',
+          actionLabel: 'مراجعة Bilan du cato',
+          actionJs: "openSheet('bilan_cato');"
+        });
+      }
+
+      const criticalCount = alerts.filter((a) => a.level === 'error' || a.level === 'warning').length;
+      const isAllHealthy = criticalCount === 0 && records.length > 0;
+
+      const sheetStatusPills = allSheets.map((s) => {
+        const cnt = s.id === 'bilan_trimest'
+          ? records.filter((r) => r.sheetId === 'bilan_cato').length
+          : records.filter((r) => r.sheetId === s.id).length;
+        const ok = cnt > 0;
         return `
-          <div onclick="openSheet('${sheet.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-[#108bca] p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <span class="text-2xl">${sheet.icon}</span>
-                <div class="flex items-center gap-1.5">
-                  <span dir="ltr" class="text-xs font-extrabold bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(sheet.excelName)}</span>
-                  <span class="text-xs font-extrabold bg-[#108bca] text-white px-2.5 py-1 rounded-lg">${count}</span>
-                </div>
-              </div>
-              <h3 class="text-base font-extrabold text-slate-900 mt-3">${idx + 1}. ${escapeHtml(sheet.titleAr)}</h3>
-              <p class="text-xs text-slate-500 mt-1">${escapeHtml(sheet.desc)}</p>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between text-xs font-bold text-[#108bca]"><span>فتح الجدول</span><span>←</span></div>
-          </div>
+          <button type="button" onclick="openSheet('${s.id}')" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:bg-emerald-100' : 'bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100'}">
+            <span class="truncate">${ok ? '✅' : '⚠️'} ${escapeHtml(s.excelName)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${ok ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">${cnt}</span>
+          </button>
         `;
       }).join('');
+
+      host.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${isAllHealthy ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${isAllHealthy ? '🛡️' : '🩺'}
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-extrabold text-slate-900">مركز الفحص الذكي وجاهزية المنصة والبيانات</h3>
+                <span class="px-3 py-0.5 rounded-full text-xs font-extrabold ${isAllHealthy ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">
+                  ${isAllHealthy ? '✓ المنصة والبيانات جاهزة 100% للعمل' : `يوجد ${alerts.length} تنبيه / ملاحظة للمتابعة`}
+                </span>
+              </div>
+              <p class="text-xs text-slate-600 mt-0.5">
+                فحص تلقائي لسلامة الجداول، التواريخ، المزامنة السحابية (${isCloudReady ? 'متصلة بنجاح' : 'غير متصلة'})، وحالة جميع الصفحات.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="runManualDiagnosticsCheck()" class="btn btn-outline btn-sm">🔄 إعادة فحص المنصة الآن</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          ${sheetStatusPills}
+        </div>
+
+        ${alerts.length === 0 ? `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs font-extrabold text-emerald-900">
+            <span>🎉 ممتاز! جميع الصفحات تحتوي على بيانات سليمة ومنظمة، والتواريخ والمزامنة السحابية تعمل بكفاءة تامة.</span>
+          </div>
+        ` : `
+          <div class="space-y-2">
+            ${alerts.map((a) => {
+              const styleMap = {
+                error: 'bg-rose-50 border-rose-300 text-rose-950',
+                warning: 'bg-amber-50 border-amber-300 text-amber-950',
+                info: 'bg-sky-50 border-sky-200 text-sky-950'
+              };
+              const iconMap = { error: '🚨', warning: '⚠️', info: '💡' };
+              return `
+                <div class="p-3.5 rounded-2xl border ${styleMap[a.level] || styleMap.info} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-extrabold">${iconMap[a.level]} ${escapeHtml(a.title)}</p>
+                    <p class="text-[11px] opacity-90 font-semibold">الحل المقترح: ${escapeHtml(a.desc)}</p>
+                  </div>
+                  <button type="button" onclick="${a.actionJs}" class="btn btn-primary btn-sm shrink-0">${escapeHtml(a.actionLabel)}</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
     }
 
-    window.navigateHome = function () {
-      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
-      if (isComplaintsOnly) { openSheet('registre_reclamations'); return; }
-      activeSheetId = null; editingId = null; currentSpecialView = null; isMonthlyInlineExcelActive = false;
-      closeSidebar();
-      ['sheetView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
-      document.getElementById('homeView').classList.remove('hidden');
-      document.getElementById('btnBackHome').classList.add('hidden');
+    window.runManualDiagnosticsCheck = function () {
+      renderPlatformDiagnostics();
+      showToast('تم إتمام الفحص الشامل للمنصة والبيانات بنجاح!', 'success');
+    };
+
+    window.autoRepairBrokenRecordDates = function () {
+      let fixed = 0;
+      const fallbackDate = getTodayStr();
+      records.forEach((r) => {
+        if (!r.data) r.data = {};
+        if (!r.data.date || !/^\d{4}-\d{2}-\d{2}$/.test(r.data.date)) {
+          r.data.date = normalizeImportedDate(r.data.date) || fallbackDate;
+          syncSingleRecordToCloud(r);
+          fixed++;
+        }
+      });
+      persistLocalCache();
       refreshAllViews();
+      showToast(`تم إصلاح تواريخ (${fixed}) سجل تلقائياً!`, 'success');
     };
 
     window.openSheet = function (sheetId) {
