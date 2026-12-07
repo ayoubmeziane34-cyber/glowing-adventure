@@ -403,16 +403,17 @@
           <div id="sheetsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
           <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-600">أدوات إضافية:</span>
+            <span class="font-bold text-slate-600">أدوات تنظيف ومسح البيانات:</span>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="cleanImportedNoiseRows()" class="btn btn-outline btn-sm text-sky-700">🧹 حذف صفوف الأشهر والترويسات الزائدة</button>
+              <button onclick="confirmClearImportedExcelData()" class="btn btn-danger btn-sm">🧹 حذف البيانات المستوردة من Excel فقط</button>
+              <button onclick="cleanImportedNoiseRows()" class="btn btn-outline btn-sm text-sky-700">تنظيف صفوف الأشهر والترويسات</button>
               <button onclick="seedSampleData2026(true)" class="btn btn-ghost btn-sm">+ تعبئة بيانات 2026 النموذجية</button>
               <button onclick="exportBackupJSON()" class="btn btn-outline btn-sm">نسخة احتياطية JSON</button>
               <label class="btn btn-outline btn-sm cursor-pointer">
                 <span>استعادة JSON</span>
                 <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
               </label>
-              <button onclick="confirmClearAllData()" class="btn btn-danger btn-sm">مسح كل البيانات</button>
+              <button onclick="confirmClearAllData()" class="btn btn-danger btn-sm">🗑️ مسح كل البيانات نهائياً</button>
             </div>
           </div>
         </section>
@@ -2228,6 +2229,7 @@
             <span class="badge badge-blue">${listCount} سجل</span>
           </div>
           <div class="flex flex-wrap gap-2">
+            ${sheet.id !== 'bilan_trimest' ? `<button type="button" class="admin-only-el btn btn-danger btn-sm" onclick="confirmClearCurrentSheetData()">🗑️ تفريغ هذا الجدول</button>` : ''}
             <button type="button" class="admin-only-el btn btn-outline btn-sm text-sky-700" onclick="cleanImportedNoiseRows()">🧹 تنظيف الترويسات والأشهر</button>
             <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
             <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
@@ -3147,9 +3149,51 @@
       pendingAction = () => deleteRecordFromStore(id);
       document.getElementById('confirmModal').classList.remove('hidden');
     };
+    window.confirmClearImportedExcelData = function () {
+      const importedList = records.filter((r) => String(r.id || '').startsWith('imp_'));
+      if (importedList.length === 0) {
+        showToast('لا توجد سجلات مستوردة من Excel حالياً.', 'warning');
+        return;
+      }
+      document.getElementById('confirmModalMsg').textContent = `هل تريد حذف جميع السجلات المستوردة من ملف Excel (${importedList.length} سجل) من المنصة والسحابة؟`;
+      pendingAction = () => {
+        importedList.forEach((r) => deleteSingleRecordFromCloud(r.id));
+        records = records.filter((r) => !String(r.id || '').startsWith('imp_'));
+        persistLocalCache();
+        refreshAllViews();
+        showToast(`تم حذف ${importedList.length} سجل مستورد بنجاح!`, 'success');
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    };
+    window.confirmClearCurrentSheetData = function () {
+      if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
+      const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      const targetRecords = records.filter((r) => r.sheetId === activeSheetId);
+      if (targetRecords.length === 0) {
+        showToast('هذا الجدول فارغ بالفعل.', 'warning');
+        return;
+      }
+      document.getElementById('confirmModalMsg').textContent = `هل تريد تفريغ وحذف جميع السجلات في جدول (${sheet?.excelName || activeSheetId}) وعددها ${targetRecords.length} سجل؟`;
+      pendingAction = () => {
+        targetRecords.forEach((r) => deleteSingleRecordFromCloud(r.id));
+        records = records.filter((r) => r.sheetId !== activeSheetId);
+        persistLocalCache();
+        refreshAllViews();
+        showToast(`تم تفريغ جدول ${sheet?.excelName || ''} بنجاح!`, 'success');
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    };
     window.confirmClearAllData = function () {
-      document.getElementById('confirmModalMsg').textContent = 'مسح جميع البيانات؟';
-      pendingAction = () => { records = []; persistLocalCache(); refreshAllViews(); };
+      document.getElementById('confirmModalMsg').textContent = 'هل أنت متأكد من مسح جميع البيانات من المنصة والسحابة نهائياً؟';
+      pendingAction = () => {
+        const allIds = records.map((r) => r.id);
+        allIds.forEach((id) => deleteSingleRecordFromCloud(id));
+        records = [];
+        monthObsMap = {};
+        persistLocalCache();
+        refreshAllViews();
+        showToast('تم مسح جميع البيانات وتصفير المنصة بنجاح.', 'success');
+      };
       document.getElementById('confirmModal').classList.remove('hidden');
     };
     window.closeConfirmModal = function () { document.getElementById('confirmModal').classList.add('hidden'); };
