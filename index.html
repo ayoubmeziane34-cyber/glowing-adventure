@@ -2736,23 +2736,27 @@
     window.importWorkbookXLSX = function (event) {
       const file = event.target.files?.[0];
       if (!file || typeof XLSX === 'undefined') return;
+      showToast('جاري قراءة ملف Excel ومعالجة الصفحات، يرجى الانتظار...', 'success');
+
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
-          let totalImported = 0;
+          // Yield to UI thread before heavy Excel parsing
+          await new Promise((res) => setTimeout(res, 40));
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false, dense: true });
+          const newlyImported = [];
           const matchedSheets = [];
 
-          wb.SheetNames.forEach((name) => {
+          for (const name of wb.SheetNames) {
             const sheet = matchSheetByExcelTabName(name);
-            if (!sheet || sheet.id === 'bilan_trimest') return;
+            if (!sheet || sheet.id === 'bilan_trimest') continue;
 
-            const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
-            if (!matrix || matrix.length < 2) return;
+            const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', blankrows: false });
+            if (!matrix || matrix.length < 2) continue;
 
             // Find the header row automatically (first row with >= 2 non-empty text cells)
             let headerRowIdx = 0;
-            for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+            for (let i = 0; i < Math.min(matrix.length, 12); i++) {
               const nonEmpty = (matrix[i] || []).filter((c) => String(c || '').trim() !== '');
               if (nonEmpty.length >= 2) { headerRowIdx = i; break; }
             }
@@ -2760,7 +2764,6 @@
             const rawHeaders = (matrix[headerRowIdx] || []).map((h) => String(h || '').trim());
             const fields = getSheetFieldDefinitions(sheet.id);
 
-            // Map each Excel column index to a field key
             const colToField = rawHeaders.map((h) => {
               const hl = h.toLowerCase().replace(/\s+/g, ' ').trim();
               if (!hl || hl === '#' || hl === 'n°') return null;
@@ -2796,10 +2799,14 @@
             });
 
             let sheetCount = 0;
-            for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+            const maxRows = Math.min(matrix.length, 3000);
+            for (let r = headerRowIdx + 1; r < maxRows; r++) {
               const rowCells = matrix[r] || [];
-              const rowText = rowCells.map((c) => String(c || '').trim()).join(' ');
-              if (!rowText || /^total\b/i.test(rowText.trim())) continue;
+              if (rowCells.length === 0) continue;
+              const nonEmptyCount = rowCells.filter((c) => String(c || '').trim() !== '').length;
+              if (nonEmptyCount === 0) continue;
+              const firstCell = String(rowCells[0] || '').trim();
+              if (/^total\b/i.test(firstCell)) continue;
 
               const data = {};
               let hasMeaningfulValue = false;
@@ -2818,16 +2825,32 @@
 
               if (!hasMeaningfulValue) continue;
               if (!data.date) data.date = getTodayStr();
-              saveRecordToStore({ id: `imp_${Date.now()}_${sheet.id}_${r}_${Math.random().toString(36).slice(2, 5)}`, sheetId: sheet.id, data });
-              totalImported++;
+              newlyImported.push({
+                id: `imp_${Date.now()}_${sheet.id}_${r}_${Math.random().toString(36).slice(2, 5)}`,
+                sheetId: sheet.id,
+                data
+              });
               sheetCount++;
             }
             if (sheetCount > 0) matchedSheets.push(`${sheet.excelName} (${sheetCount})`);
-          });
+            await new Promise((res) => setTimeout(res, 15));
+          }
 
           event.target.value = '';
-          if (totalImported > 0) {
-            showToast(`تم استيراد ${totalImported} سجل بنجاح في: ${matchedSheets.join(' ، ')}`, 'success');
+          if (newlyImported.length > 0) {
+            records.push(...newlyImported);
+            persistLocalCache();
+            refreshAllViews();
+            showToast(`تم استيراد ${newlyImported.length} سجل بنجاح في: ${matchedSheets.join(' ، ')}`, 'success');
+
+            // Background non-blocking cloud sync in small batches
+            (async () => {
+              for (let i = 0; i < newlyImported.length; i += 20) {
+                const batch = newlyImported.slice(i, i + 20);
+                await Promise.all(batch.map((rec) => syncSingleRecordToCloud(rec)));
+                await new Promise((res) => setTimeout(res, 100));
+              }
+            })();
           } else {
             showToast('لم يتم العثور على صفوف مطابقة في ملف Excel. تأكد من أسماء الأوراق والأعمدة.', 'warning');
           }
