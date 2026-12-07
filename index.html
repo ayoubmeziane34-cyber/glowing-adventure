@@ -2806,7 +2806,73 @@
       const srcId = document.getElementById('crossSourceSheetSelect').value;
       const list = records.filter((r) => r.sheetId === srcId);
       document.getElementById('crossFilteredCountBadge').textContent = `${list.length} سجل`;
-      document.getElementById('crossSourceListContainer').innerHTML = list.map((r) => `<label class="flex items-center gap-2 p-2.5 text-xs"><input type="checkbox" class="cross-row-chk" value="${r.id}" checked /><span>${escapeHtml(JSON.stringify(r.data))}</span></label>`).join('');
+      document.getElementById('crossSourceListContainer').innerHTML = list.length === 0
+        ? '<p class="p-4 text-center text-xs font-bold text-slate-500">لا توجد سجلات في الصفحة المصدر.</p>'
+        : list.map((r) => {
+            const titleText = r.data?.type_pub || r.data?.theme || r.data?.titre_page || r.data?.emission || r.data?.reportage || r.data?.objet || r.data?.intitule || r.data?.observation || 'بدون عنوان';
+            return `<label class="flex items-center gap-2.5 p-2.5 text-xs hover:bg-sky-50 cursor-pointer"><input type="checkbox" class="cross-row-chk" value="${r.id}" checked /><span class="font-extrabold text-[#0b6ea1]" dir="ltr">${escapeHtml(r.data?.date || '')}</span><span class="font-bold text-slate-800">${escapeHtml(titleText)}</span></label>`;
+          }).join('');
+    };
+    window.toggleSelectAllCrossRows = function (st) { document.querySelectorAll('.cross-row-chk').forEach((c) => (c.checked = st)); };
+    window.executeCrossInsertBatch = function () {
+      let insertedCount = 0;
+      document.querySelectorAll('.cross-row-chk:checked').forEach((c, idx) => {
+        const src = records.find((r) => r.id === c.value);
+        if (!src) return;
+        const d = src.data || {};
+        const commonTitle = d.type_pub || d.theme || d.titre_page || d.emission || d.reportage || d.objet || d.intitule || '';
+        const commonDate = d.date || getDefaultFormDate();
+        const yr = commonDate.slice(0, 4) || '2026';
+        const mapped = { ...d, date: commonDate };
+
+        if (activeSheetId === 'flache_infeau') {
+          const nextNum = String(getNextAnnualFlashNumber(yr) + idx).padStart(2, '0');
+          mapped.unite = d.unite || 'ADE BORDJ BOU ARRERIDJ';
+          mapped.theme = commonTitle;
+          mapped.numero = d.numero || `N° ${nextNum}/${yr}`;
+          mapped.intitule = d.intitule || `Flash InF'Eau N° ${nextNum}/${yr}`;
+          mapped.observation = d.observation || '';
+        } else if (activeSheetId === 'facebook') {
+          mapped.date = commonDate;
+          mapped.type_pub = commonTitle;
+          mapped.followers = Number(d.followers || adminConfig.fbTotalFollowers || 0);
+          mapped.reactivite = Number(d.reactivite || 0);
+          mapped.reponses = d.reponses || '';
+          mapped.observation = d.observation || '';
+        } else if (activeSheetId === 'comm_presse') {
+          mapped.date = commonDate;
+          mapped.theme = commonTitle;
+          mapped.canal = d.canal || d.organisme || d.chaine || 'Page Facebook / Presse';
+          mapped.passages = Number(d.passages || 1);
+          mapped.observation = d.observation || '';
+        } else if (activeSheetId === 'veille_presse') {
+          mapped.date = commonDate;
+          mapped.titre_page = commonTitle;
+          mapped.organisme = d.organisme || d.chaine || d.canal || '';
+          mapped.source = d.source || 'ADE BORDJ BOU ARRERIDJ';
+          mapped.tonalite = d.tonalite || 'POSITIF';
+          mapped.observation = d.observation || '';
+        } else if (activeSheetId === 'radio_tv') {
+          mapped.date = commonDate;
+          mapped.emission = commonTitle;
+          mapped.chaine = d.chaine || d.organisme || '';
+          mapped.passages = Number(d.passages || 1);
+          mapped.source = d.source || 'ADE BORDJ BOU ARRERIDJ';
+          mapped.observation = d.observation || '';
+        } else if (activeSheetId === 'associations') {
+          mapped.date = commonDate;
+          mapped.objet = commonTitle;
+          mapped.association = d.association || '';
+        } else if (activeSheetId === 'youtube') {
+          mapped.date = commonDate;
+          mapped.reportage = commonTitle;
+        }
+
+        saveRecordToStore({ id: `cr_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`, sheetId: activeSheetId, data: mapped });
+        insertedCount++;
+      });
+      closeCrossInsertModal();
+      showToast(`تم إدراج وربط ${insertedCount} سطر بجميع حقوله بنجاح!`, 'success');
     };
     window.toggleSelectAllCrossRows = function (st) { document.querySelectorAll('.cross-row-chk').forEach((c) => (c.checked = st)); };
     window.executeCrossInsertBatch = function () {
