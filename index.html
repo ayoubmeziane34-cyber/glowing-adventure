@@ -2414,8 +2414,51 @@
       while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
       document.getElementById('monthlyInlineExcelTable').innerHTML = `
         <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
-        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="${f.type === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="${f.type === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" onpaste="handleInlineMonthGridPaste(event, ${r}, ${c})" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
       `;
+    };
+
+    window.handleInlineMonthGridPaste = function (event, startRow, startCol) {
+      const text = event.clipboardData?.getData('text/plain');
+      if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
+      event.preventDefault();
+
+      const pastedLines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      if (pastedLines.length && pastedLines[pastedLines.length - 1] === '') pastedLines.pop();
+      const pastedGrid = pastedLines.map((line) => line.split('\t'));
+      if (pastedGrid.length === 0) return;
+
+      const isCato = activeSheetId === 'bilan_cato';
+      const fields = isCato ? [] : getSheetFieldDefinitions(activeSheetId);
+      const colCount = isCato ? 18 : fields.length;
+      const anchor = getActiveMonthAnchorDate();
+
+      pastedGrid.forEach((cols, rOffset) => {
+        const targetRow = startRow + rOffset;
+        while (inlineMonthMatrix.length <= targetRow) {
+          inlineMonthMatrix.push({
+            id: null,
+            cells: isCato
+              ? [anchor, '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '']
+              : fields.map((f) => (f.key === 'date' ? anchor : ''))
+          });
+        }
+        cols.forEach((rawVal, cOffset) => {
+          const targetCol = startCol + cOffset;
+          if (targetCol >= colCount) return;
+          let cleanVal = String(rawVal || '').trim();
+          const isDateCol = isCato ? (targetCol === 0) : (fields[targetCol]?.key === 'date' || fields[targetCol]?.type === 'date');
+          if (isDateCol) {
+            const normD = normalizeExcelDateCell(cleanVal);
+            if (normD) cleanVal = normD;
+          }
+          inlineMonthMatrix[targetRow].cells[targetCol] = cleanVal;
+        });
+      });
+
+      isMonthlyInlineExcelActive = false;
+      toggleMonthlyInlineExcelMode();
+      showToast(`تم لصق وتوزيع ${pastedGrid.length} صف عبر جميع الأعمدة بنجاح!`, 'success');
     };
     window.saveGlobalPlatformSettings = function () {
       const getVal = (id) => document.getElementById(id)?.value.trim() || '';
@@ -3028,8 +3071,25 @@
       renderExcelLabGrid();
     };
     function renderExcelLabGrid() {
-      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
+      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" onpaste="handleExcelLabPaste(event, ${r}, ${c})" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
     }
+    window.handleExcelLabPaste = function (event, startRow, startCol) {
+      const text = event.clipboardData?.getData('text/plain');
+      if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
+      event.preventDefault();
+      const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      if (lines.length && lines[lines.length - 1] === '') lines.pop();
+      const grid = lines.map((l) => l.split('\t'));
+      const maxCols = Math.max(excelLabMatrix[0]?.length || 6, startCol + Math.max(...grid.map((g) => g.length)));
+      excelLabMatrix.forEach((r) => { while (r.length < maxCols) r.push(''); });
+      grid.forEach((cols, rOff) => {
+        const tr = startRow + rOff;
+        while (excelLabMatrix.length <= tr) excelLabMatrix.push(Array(maxCols).fill(''));
+        cols.forEach((val, cOff) => { excelLabMatrix[tr][startCol + cOff] = val.trim(); });
+      });
+      renderExcelLabGrid();
+      showToast(`تم لصق ${grid.length} صف في ورقة Excel الحرة!`, 'success');
+    };
     window.addExcelLabRow = function () { excelLabMatrix.push(Array(excelLabMatrix[0]?.length || 6).fill('')); renderExcelLabGrid(); };
     window.addExcelLabCol = function () { excelLabMatrix.forEach((r) => r.push('')); renderExcelLabGrid(); };
     window.clearExcelLabGrid = function () { excelLabMatrix = Array.from({ length: 10 }, () => Array(6).fill('')); renderExcelLabGrid(); };
@@ -3194,6 +3254,66 @@
           <h3 class="text-xl font-extrabold text-slate-900">مركز الاستقبال الهاتفي CATO (${totalReg} مكالمة — نسبة المعالجة ${trtRate}%)</h3>
           <p class="text-sm font-bold text-emerald-700">إجمالي الشكاوى المعالجة: ${totalTrt} من أصل ${totalReg} شكوى مسجلة.</p>
         </div>
+      `;
+    };
+
+    window.openPasteExcelModal = function () {
+      document.getElementById('pasteExcelTextarea').value = '';
+      document.getElementById('pastePreviewContainer').innerHTML = '<p class="text-slate-400 text-center py-4">انسخ الصفوف من Excel ثم الصقها في المربع أعلاه (Ctrl+V) لمعاينتها...</p>';
+      document.getElementById('pastePreviewSummary').textContent = '0 صف جاهز';
+      parsedPasteRowsCache = [];
+      document.getElementById('pasteExcelModal').classList.remove('hidden');
+    };
+    window.closePasteExcelModal = function () { document.getElementById('pasteExcelModal').classList.add('hidden'); };
+    window.previewPastedExcelRows = function () {
+      const rawText = document.getElementById('pasteExcelTextarea').value || '';
+      const lines = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim());
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      const anchor = getDefaultFormDate();
+
+      parsedPasteRowsCache = lines.map((line) => {
+        const cols = line.split('\t');
+        const offset = (cols.length > fields.length && /^\d+$/.test(cols[0].trim())) ? 1 : 0;
+        const obj = { date: anchor };
+        fields.forEach((f, i) => {
+          const val = cols[i + offset];
+          if (val !== undefined && val.trim() !== '') {
+            if (f.key === 'date' || f.type === 'date') {
+              const normD = normalizeExcelDateCell(val.trim());
+              obj[f.key] = normD || val.trim();
+            } else if (f.type === 'number') {
+              obj[f.key] = Number(val.trim() || 0);
+            } else {
+              obj[f.key] = val.trim();
+            }
+          }
+        });
+        return obj;
+      });
+
+      document.getElementById('pastePreviewSummary').textContent = `${parsedPasteRowsCache.length} صف جاهز`;
+      const previewBox = document.getElementById('pastePreviewContainer');
+      if (parsedPasteRowsCache.length === 0) {
+        previewBox.innerHTML = '';
+        return;
+      }
+      previewBox.innerHTML = `
+        <table class="excel-grid text-xs bg-white" dir="ltr">
+          <thead>
+            <tr class="bg-[#108bca] text-white">
+              <th class="p-1.5">#</th>
+              ${fields.map((f) => `<th class="p-1.5">${escapeHtml(f.label)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${parsedPasteRowsCache.map((r, idx) => `
+              <tr>
+                <td class="p-1.5 text-center font-bold">${idx + 1}</td>
+                ${fields.map((f) => `<td class="p-1.5 text-center">${escapeHtml(String(r[f.key] ?? ''))}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       `;
     };
 
