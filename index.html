@@ -1016,7 +1016,7 @@
       getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
       signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const MASTER_ADMIN_EMAIL = 'ayoubmeziane34@gmail.com';
     const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
@@ -1200,6 +1200,20 @@
       if (!firebaseDbInstance || !firebaseUser) return;
       try {
         await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
+      } catch (_) {}
+    }
+
+    async function deleteRecordsBatchFromCloud(idsList) {
+      if (!firebaseDbInstance || !firebaseUser || !idsList || idsList.length === 0) return;
+      try {
+        const CHUNK_SIZE = 400;
+        for (let i = 0; i < idsList.length; i += CHUNK_SIZE) {
+          const batch = writeBatch(firebaseDbInstance);
+          idsList.slice(i, i + CHUNK_SIZE).forEach((id) => {
+            batch.delete(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
+          });
+          await batch.commit();
+        }
       } catch (_) {}
     }
 
@@ -3157,11 +3171,12 @@
       }
       document.getElementById('confirmModalMsg').textContent = `هل تريد حذف جميع السجلات المستوردة من ملف Excel (${importedList.length} سجل) من المنصة والسحابة؟`;
       pendingAction = () => {
-        importedList.forEach((r) => deleteSingleRecordFromCloud(r.id));
+        const ids = importedList.map((r) => r.id);
         records = records.filter((r) => !String(r.id || '').startsWith('imp_'));
         persistLocalCache();
         refreshAllViews();
-        showToast(`تم حذف ${importedList.length} سجل مستورد بنجاح!`, 'success');
+        showToast(`تم حذف ${ids.length} سجل مستورد بنجاح!`, 'success');
+        deleteRecordsBatchFromCloud(ids);
       };
       document.getElementById('confirmModal').classList.remove('hidden');
     };
@@ -3175,11 +3190,12 @@
       }
       document.getElementById('confirmModalMsg').textContent = `هل تريد تفريغ وحذف جميع السجلات في جدول (${sheet?.excelName || activeSheetId}) وعددها ${targetRecords.length} سجل؟`;
       pendingAction = () => {
-        targetRecords.forEach((r) => deleteSingleRecordFromCloud(r.id));
+        const ids = targetRecords.map((r) => r.id);
         records = records.filter((r) => r.sheetId !== activeSheetId);
         persistLocalCache();
         refreshAllViews();
         showToast(`تم تفريغ جدول ${sheet?.excelName || ''} بنجاح!`, 'success');
+        deleteRecordsBatchFromCloud(ids);
       };
       document.getElementById('confirmModal').classList.remove('hidden');
     };
@@ -3187,12 +3203,12 @@
       document.getElementById('confirmModalMsg').textContent = 'هل أنت متأكد من مسح جميع البيانات من المنصة والسحابة نهائياً؟';
       pendingAction = () => {
         const allIds = records.map((r) => r.id);
-        allIds.forEach((id) => deleteSingleRecordFromCloud(id));
         records = [];
         monthObsMap = {};
         persistLocalCache();
         refreshAllViews();
         showToast('تم مسح جميع البيانات وتصفير المنصة بنجاح.', 'success');
+        deleteRecordsBatchFromCloud(allIds);
       };
       document.getElementById('confirmModal').classList.remove('hidden');
     };
