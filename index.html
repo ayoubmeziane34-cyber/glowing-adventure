@@ -2989,48 +2989,49 @@
             const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', blankrows: false });
             if (!matrix || matrix.length < 2) continue;
 
-            // Find the header row automatically (first row with >= 2 non-empty text cells)
-            let headerRowIdx = 0;
-            for (let i = 0; i < Math.min(matrix.length, 12); i++) {
-              const nonEmpty = (matrix[i] || []).filter((c) => String(c || '').trim() !== '');
-              if (nonEmpty.length >= 2) { headerRowIdx = i; break; }
+            const isHeaderOrSignatureNoise = (txt) => {
+              const s = String(txt || '').toLowerCase().trim();
+              if (!s) return false;
+              return /republique|algerienne|algérienne|algerienne des eaux|zone de setif|zone de sétif|unite de bordj|unité de bordj|cellule de communication|le directeur|chef de cellule|chef de service|الجمهورية الجزائرية|الجزائرية للمياه|منطقة سطيف|وحدة برج بوعريريج|خلية الاتصال|مدير الوحدة|رئيس خلية|الإمضاء|الختم|tableau mensuel|bilan trimest|bilan mensuel|période du|periode du/i.test(s);
+            };
+
+            const knownHeaderKeywords = [
+              'date', 'تاريخ', 'chaine', 'chaîne', 'emission', 'émission', 'passage', 'temps', 'source', 'observation', 'obs',
+              'organisme', 'page', 'titre', 'auteur', 'tonalité', 'tonalite', 'folowers', 'followers', 'type', 'réactivité', 'reactivite',
+              'réponses', 'reponses', 'unité', 'unite', 'intitulé', 'intitule', 'thème', 'theme', 'numéro', 'numero',
+              'canal', 'association', 'objet', 'reportage', 'fuite', 'manque', 'qualité', 'qualite', 'surfacturation'
+            ];
+
+            // Find the true table column header row (must match >= 2 known column header keywords and NOT be institutional banner)
+            let headerRowIdx = -1;
+            let bestScore = 0;
+            for (let i = 0; i < Math.min(matrix.length, 20); i++) {
+              const row = matrix[i] || [];
+              const rowJoined = row.join(' ');
+              if (isHeaderOrSignatureNoise(rowJoined)) continue;
+              let score = 0;
+              row.forEach((cell) => {
+                const cl = String(cell || '').toLowerCase().trim();
+                if (cl && knownHeaderKeywords.some((kw) => cl.includes(kw))) score++;
+              });
+              if (score >= 2 && score > bestScore) {
+                bestScore = score;
+                headerRowIdx = i;
+              }
             }
+            if (headerRowIdx === -1) continue;
 
             const rawHeaders = (matrix[headerRowIdx] || []).map((h) => String(h || '').trim());
             const fields = getSheetFieldDefinitions(sheet.id);
-
             const colToField = rawHeaders.map((h) => {
-              const hl = h.toLowerCase().replace(/\s+/g, ' ').trim();
-              if (!hl || hl === '#' || hl === 'n°') return null;
-              const direct = fields.find((f) => {
-                const fl1 = f.label.toLowerCase();
-                const fl2 = (f.labelFr || '').toLowerCase();
-                const customLbl = getColDisplayLabel(sheet.id, f.key, f.label).toLowerCase();
-                return hl === fl1 || hl === fl2 || hl === customLbl || fl1.includes(hl) || hl.includes(fl1);
+              const hl = h.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+              if (!hl) return null;
+              const match = fields.find((f) => {
+                const fl = f.label.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+                const fk = f.key.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+                return fl === hl || fk === hl || (hl.length >= 4 && (fl.includes(hl) || hl.includes(fl)));
               });
-              if (direct) return direct.key;
-              if (hl.includes('date') || hl.includes('تاريخ')) return 'date';
-              if (hl.includes('obs') || hl.includes('ملاحظ')) return 'observation';
-              if (hl.includes('thème') || hl.includes('theme') || hl.includes('موضوع')) return sheet.id === 'flache_infeau' || sheet.id === 'comm_presse' ? 'theme' : 'type_pub';
-              if (hl.includes('intitul') && sheet.id === 'flache_infeau') return 'intitule';
-              if (hl.includes('num') && sheet.id === 'flache_infeau') return 'numero';
-              if (hl.includes('unit') && sheet.id === 'flache_infeau') return 'unite';
-              if (hl.includes('titre')) return 'titre_page';
-              if (hl.includes('organ')) return 'organisme';
-              if (hl.includes('tonal')) return 'tonalite';
-              if (hl.includes('chaine') || hl.includes('chaîne')) return 'chaine';
-              if (hl.includes('emission') || hl.includes('émission')) return 'emission';
-              if (hl.includes('passage')) return 'passages';
-              if (hl.includes('temps')) return 'temps';
-              if (hl.includes('folow') || hl.includes('follow')) return 'followers';
-              if (hl.includes('type') && sheet.id === 'facebook') return 'type_pub';
-              if (hl.includes('réact') || hl.includes('react')) return 'reactivite';
-              if (hl.includes('répon') || hl.includes('repon')) return 'reponses';
-              if (hl.includes('canal')) return 'canal';
-              if (hl.includes('assoc')) return 'association';
-              if (hl.includes('objet')) return 'objet';
-              if (hl.includes('reportage')) return 'reportage';
-              return null;
+              return match ? match.key : null;
             });
 
             let sheetCount = 0;
@@ -3038,19 +3039,26 @@
             for (let r = headerRowIdx + 1; r < maxRows; r++) {
               const rowCells = matrix[r] || [];
               if (rowCells.length === 0) continue;
-              const nonEmptyCount = rowCells.filter((c) => String(c || '').trim() !== '').length;
-              if (nonEmptyCount === 0) continue;
-              const firstCell = String(rowCells[0] || '').trim();
-              if (/^total\b/i.test(firstCell)) continue;
+              const nonEmptyCells = rowCells.map((c) => String(c || '').trim()).filter(Boolean);
+              if (nonEmptyCells.length === 0) continue;
+              const firstCell = nonEmptyCells[0];
+              const fullRowText = nonEmptyCells.join(' ');
+
+              // Skip TOTAL rows, repeated headers, and bottom signature blocks (LE DIRECTEUR / CHEF DE CELLULE...)
+              if (/^total\b|^المجموع\b/i.test(firstCell)) continue;
+              if (isHeaderOrSignatureNoise(fullRowText)) continue;
+              if (nonEmptyCells.length === 1 && firstCell.length < 45) continue;
 
               const data = {};
               let hasMeaningfulValue = false;
+              let hasExplicitDate = false;
               colToField.forEach((fKey, cIdx) => {
                 if (!fKey) return;
                 const cellVal = rowCells[cIdx];
                 if (cellVal === undefined || cellVal === null || String(cellVal).trim() === '') return;
                 if (fKey === 'date' || fKey === 'date_traitement') {
                   data[fKey] = normalizeImportedDate(cellVal);
+                  hasExplicitDate = true;
                 } else {
                   const fieldDef = fields.find((f) => f.key === fKey);
                   data[fKey] = fieldDef?.type === 'number' ? Number(cellVal || 0) : String(cellVal).trim();
@@ -3058,7 +3066,7 @@
                 }
               });
 
-              if (!hasMeaningfulValue) continue;
+              if (!hasMeaningfulValue || (!hasExplicitDate && nonEmptyCells.length < 2)) continue;
               if (!data.date) data.date = getTodayStr();
               newlyImported.push({
                 id: `imp_${Date.now()}_${sheet.id}_${r}_${Math.random().toString(36).slice(2, 5)}`,
@@ -3068,267 +3076,58 @@
               sheetCount++;
             }
             if (sheetCount > 0) matchedSheets.push(`${sheet.excelName} (${sheetCount})`);
-            await new Promise((res) => setTimeout(res, 15));
           }
 
-          event.target.value = '';
           if (newlyImported.length > 0) {
             records.push(...newlyImported);
             persistLocalCache();
             refreshAllViews();
-            showToast(`تم استيراد ${newlyImported.length} سجل بنجاح في: ${matchedSheets.join(' ، ')}`, 'success');
-
-            // Background non-blocking cloud sync in small batches
-            (async () => {
-              for (let i = 0; i < newlyImported.length; i += 20) {
-                const batch = newlyImported.slice(i, i + 20);
-                await Promise.all(batch.map((rec) => syncSingleRecordToCloud(rec)));
-                await new Promise((res) => setTimeout(res, 100));
-              }
-            })();
+            for (const rec of newlyImported) syncSingleRecordToCloud(rec);
+            showToast(`تم استيراد ${newlyImported.length} سجل بنجاح من: ${matchedSheets.join('، ')}`, 'success');
           } else {
-            showToast('لم يتم العثور على صفوف مطابقة في ملف Excel. تأكد من أسماء الأوراق والأعمدة.', 'warning');
+            showToast('لم يتم العثور على صفوف بيانات صالحة للاستيراد في الملف.', 'warning');
           }
         } catch (err) {
-          showToast(`تعذر قراءة ملف Excel: ${err?.message || err}`, 'error');
+          showToast(`تعذر قراءة ملف Excel: ${err?.message || err}`, 'warning');
+        } finally {
+          event.target.value = '';
         }
       };
       reader.readAsArrayBuffer(file);
     };
 
-    window.addInlineMonthExcelRow = function () {
-      if (!activeSheetId) return;
-      const fields = getSheetFieldDefinitions(activeSheetId);
-      const anchor = getActiveMonthAnchorDate();
-      inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
-      isMonthlyInlineExcelActive = false;
-      toggleMonthlyInlineExcelMode();
-    };
-
-    window.saveInlineMonthExcelRows = function () {
-      if (!activeSheetId) return;
-      const fields = getSheetFieldDefinitions(activeSheetId);
-      inlineMonthMatrix.forEach((row) => {
-        const hasContent = row.cells.some((c, i) => fields[i]?.key !== 'date' && String(c || '').trim() !== '');
-        if (!hasContent) return;
-        const data = {};
-        fields.forEach((f, i) => {
-          data[f.key] = f.type === 'number' ? Number(row.cells[i] || 0) : String(row.cells[i] || '').trim();
-        });
-        saveRecordToStore({ id: row.id || `m_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data });
-      });
-      toggleMonthlyInlineExcelMode();
-      showToast('تم حفظ بيانات الشهر بنجاح!', 'success');
-    };
-
-    // ==================== EXCEL LAB, PASTE, CROSS-INSERT & PRESENTATION ====================
-    window.openExcelLabView = function () {
-      activeSheetId = null; currentSpecialView = 'excel_lab'; closeSidebar(); renderSidebarNav();
-      ['homeView', 'sheetView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
-      document.getElementById('excelLabView').classList.remove('hidden');
-      document.getElementById('btnBackHome').classList.remove('hidden');
-      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
-      document.getElementById('excelLabModelSelect').innerHTML = `<option value="custom_new">-- ورقة جديدة --</option>` + sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
-      renderExcelLabGrid();
-    };
-    window.openExcelLabForCurrentSheet = function () { const id = activeSheetId; openExcelLabView(); if (id) loadModelIntoExcelLab(id); };
-    window.loadModelIntoExcelLab = function (modelId) {
-      excelLabSelectedModelId = modelId;
-      if (modelId === 'custom_new') { excelLabMatrix = Array.from({ length: 10 }, () => Array(6).fill('')); renderExcelLabGrid(); return; }
-      const fields = getSheetFieldDefinitions(modelId);
-      const rows = records.filter((r) => r.sheetId === modelId).map((r) => fields.map((f) => String(r.data?.[f.key] ?? '')));
-      while (rows.length < 8) rows.push(Array(fields.length).fill(''));
-      excelLabMatrix = [fields.map((f) => f.label), ...rows];
-      renderExcelLabGrid();
-    };
-    function renderExcelLabGrid() {
-      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
-    }
-    window.addExcelLabRow = function () { excelLabMatrix.push(Array(excelLabMatrix[0]?.length || 6).fill('')); renderExcelLabGrid(); };
-    window.addExcelLabCol = function () { excelLabMatrix.forEach((r) => r.push('')); renderExcelLabGrid(); };
-    window.clearExcelLabGrid = function () { excelLabMatrix = Array.from({ length: 10 }, () => Array(6).fill('')); renderExcelLabGrid(); };
-    window.exportExcelLabToXLSX = function () { if (typeof XLSX !== 'undefined') { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(excelLabMatrix), 'Sheet1'); XLSX.writeFile(wb, `Excel_Lab_${getTodayStr()}.xlsx`); } };
-    window.syncExcelLabToTargetModel = function () { showToast('تم الحفظ.', 'success'); };
-    window.saveExcelLabAsApprovedSheet = function () { showToast('تم الاعتماد.', 'success'); };
-
-    window.openPasteExcelModal = function () { document.getElementById('pasteExcelModal').classList.remove('hidden'); };
-    window.closePasteExcelModal = function () { document.getElementById('pasteExcelModal').classList.add('hidden'); };
-    window.previewPastedExcelRows = function () {
-      const lines = (document.getElementById('pasteExcelTextarea').value || '').split(/\r?\n/).filter((l) => l.trim());
-      const fields = getSheetFieldDefinitions(activeSheetId);
-      parsedPasteRowsCache = lines.map((line) => {
-        const cols = line.split('\t');
-        const obj = { date: getDefaultFormDate() };
-        fields.forEach((f, i) => { if (cols[i] !== undefined) obj[f.key] = cols[i].trim(); });
-        return obj;
-      });
-      document.getElementById('pastePreviewSummary').textContent = `${parsedPasteRowsCache.length} صف جاهز`;
-    };
-    window.commitPastedExcelRows = function () {
-      parsedPasteRowsCache.forEach((data) => saveRecordToStore({ id: `p_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data }));
-      closePasteExcelModal();
-      showToast('تم لصق الصفوف وحفظها!', 'success');
-    };
-
-    window.openCrossInsertModal = function () {
-      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest' && s.id !== activeSheetId);
-      document.getElementById('crossSourceSheetSelect').innerHTML = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
-      renderCrossSourceList();
-      document.getElementById('crossInsertModal').classList.remove('hidden');
-    };
-    window.closeCrossInsertModal = function () { document.getElementById('crossInsertModal').classList.add('hidden'); };
-    window.renderCrossSourceList = function () {
-      const srcId = document.getElementById('crossSourceSheetSelect').value;
-      const list = records.filter((r) => r.sheetId === srcId);
-      document.getElementById('crossFilteredCountBadge').textContent = `${list.length} سجل`;
-      document.getElementById('crossSourceListContainer').innerHTML = list.length === 0
-        ? '<p class="p-4 text-center text-xs font-bold text-slate-500">لا توجد سجلات في الصفحة المصدر.</p>'
-        : list.map((r) => {
-            const titleText = r.data?.type_pub || r.data?.theme || r.data?.titre_page || r.data?.emission || r.data?.reportage || r.data?.objet || r.data?.intitule || r.data?.observation || 'بدون عنوان';
-            return `<label class="flex items-center gap-2.5 p-2.5 text-xs hover:bg-sky-50 cursor-pointer"><input type="checkbox" class="cross-row-chk" value="${r.id}" checked /><span class="font-extrabold text-[#0b6ea1]" dir="ltr">${escapeHtml(r.data?.date || '')}</span><span class="font-bold text-slate-800">${escapeHtml(titleText)}</span></label>`;
-          }).join('');
-    };
-    window.toggleSelectAllCrossRows = function (st) { document.querySelectorAll('.cross-row-chk').forEach((c) => (c.checked = st)); };
-    window.executeCrossInsertBatch = function () {
-      let insertedCount = 0;
-      document.querySelectorAll('.cross-row-chk:checked').forEach((c, idx) => {
-        const src = records.find((r) => r.id === c.value);
-        if (!src) return;
-        const d = src.data || {};
-        const commonTitle = d.type_pub || d.theme || d.titre_page || d.emission || d.reportage || d.objet || d.intitule || '';
-        const commonDate = d.date || getDefaultFormDate();
-        const yr = commonDate.slice(0, 4) || '2026';
-        const mapped = { ...d, date: commonDate };
-
-        if (activeSheetId === 'flache_infeau') {
-          const nextNum = String(getNextAnnualFlashNumber(yr) + idx).padStart(2, '0');
-          mapped.unite = d.unite || 'ADE BORDJ BOU ARRERIDJ';
-          mapped.theme = commonTitle;
-          mapped.numero = d.numero || `N° ${nextNum}/${yr}`;
-          mapped.intitule = d.intitule || `Flash InF'Eau N° ${nextNum}/${yr}`;
-          mapped.observation = d.observation || '';
-        } else if (activeSheetId === 'facebook') {
-          mapped.date = commonDate;
-          mapped.type_pub = commonTitle;
-          mapped.followers = Number(d.followers || adminConfig.fbTotalFollowers || 0);
-          mapped.reactivite = Number(d.reactivite || 0);
-          mapped.reponses = d.reponses || '';
-          mapped.observation = d.observation || '';
-        } else if (activeSheetId === 'comm_presse') {
-          mapped.date = commonDate;
-          mapped.theme = commonTitle;
-          mapped.canal = d.canal || d.organisme || d.chaine || 'Page Facebook / Presse';
-          mapped.passages = Number(d.passages || 1);
-          mapped.observation = d.observation || '';
-        } else if (activeSheetId === 'veille_presse') {
-          mapped.date = commonDate;
-          mapped.titre_page = commonTitle;
-          mapped.organisme = d.organisme || d.chaine || d.canal || '';
-          mapped.source = d.source || 'ADE BORDJ BOU ARRERIDJ';
-          mapped.tonalite = d.tonalite || 'POSITIF';
-          mapped.observation = d.observation || '';
-        } else if (activeSheetId === 'radio_tv') {
-          mapped.date = commonDate;
-          mapped.emission = commonTitle;
-          mapped.chaine = d.chaine || d.organisme || '';
-          mapped.passages = Number(d.passages || 1);
-          mapped.source = d.source || 'ADE BORDJ BOU ARRERIDJ';
-          mapped.observation = d.observation || '';
-        } else if (activeSheetId === 'associations') {
-          mapped.date = commonDate;
-          mapped.objet = commonTitle;
-          mapped.association = d.association || '';
-        } else if (activeSheetId === 'youtube') {
-          mapped.date = commonDate;
-          mapped.reportage = commonTitle;
+    window.autoRepairBrokenRecordDates = function () {
+      let fixed = 0;
+      const fallbackDate = getTodayStr();
+      records.forEach((r) => {
+        if (!r.data) r.data = {};
+        if (!r.data.date || !/^\d{4}-\d{2}-\d{2}$/.test(r.data.date)) {
+          r.data.date = normalizeImportedDate(r.data.date) || fallbackDate;
+          syncSingleRecordToCloud(r);
+          fixed++;
         }
-
-        saveRecordToStore({ id: `cr_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`, sheetId: activeSheetId, data: mapped });
-        insertedCount++;
       });
-      closeCrossInsertModal();
-      showToast(`تم إدراج وربط ${insertedCount} سطر بجميع حقوله بنجاح!`, 'success');
+      persistLocalCache();
+      refreshAllViews();
+      showToast(`تم إصلاح تواريخ (${fixed}) سجل تلقائياً!`, 'success');
     };
 
-    window.openPresentationView = function () {
-      activeSheetId = null; currentSpecialView = 'presentation'; currentSlideIdx = 0; closeSidebar(); renderSidebarNav();
-      ['homeView', 'sheetView', 'excelLabView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
-      document.getElementById('presentationView').classList.remove('hidden');
-      document.getElementById('btnBackHome').classList.remove('hidden');
-      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
-      document.getElementById('presStartDate').value = globalStartDate || `${yr}-01-01`;
-      document.getElementById('presEndDate').value = globalEndDate || `${yr}-06-30`;
-      renderPresentationDeck();
-    };
-
-    window.goToSlide = function (idx) {
-      currentSlideIdx = idx;
-      document.querySelectorAll('.exec-slide').forEach((el, i) => el.classList.toggle('hidden', i !== currentSlideIdx));
-      document.querySelectorAll('.slide-pill-btn').forEach((btn, i) => {
-        btn.className = i === currentSlideIdx ? 'slide-pill-btn btn btn-primary btn-sm' : 'slide-pill-btn btn btn-outline btn-sm';
+    window.cleanImportedNoiseRows = function () {
+      const noiseRegex = /republique|algerienne|algérienne|algerienne des eaux|zone de setif|zone de sétif|unite de bordj|unité de bordj|cellule de communication|le directeur|chef de cellule|chef de service|الجمهورية الجزائرية|الجزائرية للمياه|منطقة سطيف|وحدة برج بوعريريج|خلية الاتصال|مدير الوحدة|رئيس خلية|الإمضاء|الختم|^total\b/i;
+      const toDelete = records.filter((r) => {
+        const vals = Object.entries(r.data || {})
+          .filter(([k]) => !['date', 'unite', 'source'].includes(k))
+          .map(([, v]) => String(v || '').trim())
+          .filter(Boolean);
+        if (vals.length === 0) return true;
+        return noiseRegex.test(vals.join(' '));
       });
-    };
-
-    window.renderPresentationDeck = function () {
-      const start = document.getElementById('presStartDate')?.value || '2026-01-01';
-      const end = document.getElementById('presEndDate')?.value || '2026-06-30';
-      const inRange = (sheetId) => records.filter((r) => r.sheetId === sheetId && (!start || (r.data?.date || '') >= start) && (!end || (r.data?.date || '') <= end));
-
-      const commList = inRange('comm_presse'), presseList = inRange('veille_presse');
-      const flashList = inRange('flache_infeau'), radioTvList = inRange('radio_tv');
-      const fbList = inRange('facebook'), ytList = inRange('youtube'), assocList = inRange('associations'), catoList = inRange('bilan_cato');
-
-      const sumCato = (k) => catoList.reduce((s, r) => s + Number(r.data?.[k] || 0), 0);
-      const totalReg = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`reg_${k}`), 0);
-      const totalTrt = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`trt_${k}`), 0);
-      const trtRate = totalReg > 0 ? Math.round((totalTrt / totalReg) * 100) : 0;
-
-      const monthsSeq = getMonthsSequenceInRange(start, end);
-      const monthlyBars = monthsSeq.map((m) => ({ label: m.label, count: records.filter((r) => (r.data?.date || '').startsWith(m.ym)).length }));
-      const maxMonthly = Math.max(1, ...monthlyBars.map((x) => x.count));
-
-      const slides = [
-        '1. المؤشرات العامة',
-        '2. المنحنى الشهري للنشاط',
-        '3. الصحافة والإذاعة والفلاش أنفو',
-        '4. التواصل الرقمي والجمعيات',
-        '5. مركز الاستقبال CATO (1593)'
-      ];
-      document.getElementById('slideNavPills').innerHTML = slides.map((t, i) => `<button type="button" onclick="goToSlide(${i})" class="slide-pill-btn btn ${i === 0 ? 'btn-primary' : 'btn-outline'} btn-sm">${t}</button>`).join('');
-
-      document.getElementById('presentationDeckContainer').innerHTML = `
-        <div class="exec-slide rounded-3xl bg-gradient-to-br from-[#075f8c] via-[#0e7fb8] to-[#083344] text-white p-8 sm:p-10 space-y-6 shadow-xl">
-          <div class="border-b border-white/20 pb-4">
-            <p class="text-xs font-bold text-sky-200">المؤسسة العمومية الجزائرية للمياه — وحدة برج بوعريريج</p>
-            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">الحصيلة التنفيذية لخلية الاتصال ومركز CATO</h2>
-            <p class="text-xs font-bold text-sky-100 mt-1">من ${formatArabicDateLabel(start)} إلى غاية ${formatArabicDateLabel(end)}</p>
-          </div>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">الصحافة والبيانات</p><p class="text-3xl font-extrabold mt-1">${presseList.length + commList.length}</p></div>
-            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">نشرات Flash InF'Eau</p><p class="text-3xl font-extrabold mt-1">${flashList.length}</p></div>
-            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">فيسبوك ويوتيوب</p><p class="text-3xl font-extrabold mt-1">${fbList.length + ytList.length}</p></div>
-            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">مكالمات CATO (1593)</p><p class="text-3xl font-extrabold mt-1">${totalReg}</p></div>
-          </div>
-        </div>
-        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-6 shadow-lg">
-          <h3 class="text-xl font-extrabold text-slate-900">تطور النشاط الإعلامي والعملياتي حسب الأشهر</h3>
-          <div class="flex items-end justify-around gap-3 h-60 pt-6 border-b-2 border-slate-300">
-            ${monthlyBars.map((b) => `<div class="flex flex-col items-center gap-2 flex-1 h-full justify-end"><span class="text-xs font-extrabold text-[#0b6ea1]">${b.count}</span><div style="height:${Math.max(8, Math.round((b.count / maxMonthly) * 100))}%" class="w-full max-w-[52px] rounded-t-xl bg-gradient-to-t from-[#0b6ea1] to-[#38bdf8]"></div><span class="text-[11px] font-bold text-slate-700 text-center">${escapeHtml(b.label)}</span></div>`).join('')}
-          </div>
-        </div>
-        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
-          <h3 class="text-xl font-extrabold text-slate-900">الرصد الإعلامي، الإذاعة والتلفزيون، والفلاش أنفو</h3>
-          <p class="text-sm font-bold text-slate-700">البيانات الصحفية: ${commList.length} | المقالات الصحفية: ${presseList.length} | Flash InF'Eau: ${flashList.length} | التدخلات الإذاعية والتلفزيونية: ${radioTvList.length}</p>
-        </div>
-        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
-          <h3 class="text-xl font-extrabold text-slate-900">التواصل الرقمي ولقاءات المجتمع المدني</h3>
-          <p class="text-sm font-bold text-slate-700">منشورات فيسبوك: ${fbList.length} | متابعو الصفحة: ${adminConfig.fbTotalFollowers || 16631} | روبورتاجات يوتيوب: ${ytList.length} | لقاءات الجمعيات: ${assocList.length}</p>
-        </div>
-        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
-          <h3 class="text-xl font-extrabold text-slate-900">مركز الاستقبال الهاتفي CATO (${totalReg} مكالمة — نسبة المعالجة ${trtRate}%)</h3>
-          <p class="text-sm font-bold text-emerald-700">إجمالي الشكاوى المعالجة: ${totalTrt} من أصل ${totalReg} شكوى مسجلة.</p>
-        </div>
-      `;
+      if (toDelete.length === 0) {
+        showToast('جميع الجداول نظيفة ولا تحتوي على صفوف ترويسة أو إمضاءات!', 'success');
+        return;
+      }
+      toDelete.forEach((r) => deleteRecordFromStore(r.id));
+      showToast(`تم تنظيف وحذف (${toDelete.length}) صف ترويسة/إمضاء بنجاح!`, 'success');
     };
 
     // ==================== BACKUP, TOAST & HELPERS ====================
