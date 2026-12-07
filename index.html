@@ -1033,16 +1033,16 @@
     };
 
     const SHEETS_META = [
-      { id: 'registre_reclamations', excelName: 'Registre Réclamations', titleAr: 'سجل الشكاوى اليومية المفصل (خاص بالعمال و CATO)', desc: 'تسجيل ومتابعة الشكاوى اليومية للمواطنين حسب الحي والنوع والحالة واستخراج جدول منظم.', icon: '📋' },
-      { id: 'bilan_cato', excelName: 'Bilan du cato', titleAr: 'الحصيلة اليومية والشهرية لمركز الاستقبال الهاتفي CATO', desc: 'إدخال الشكاوى التقنية والتجارية وتجميعها آلياً في الجدول الرسمي.', icon: '📞' },
-      { id: 'bilan_trimest', excelName: 'Bilan trimest', titleAr: 'الحصيلة الثلاثية والسنوية لـ CATO (مربوطة تلقائياً)', desc: 'تجميع شهري وثلاثي (T1 - T4) وسنوي آلي مباشرة من Bilan du cato.', icon: '📊' },
-      { id: 'radio_tv', excelName: 'Radio et TV', titleAr: 'الرصد الإعلامي للإذاعة والتلفزيون (Tableau mensuel)', desc: 'متابعة التدخلات الإذاعية والتلفزيونية، عدد مرات البث والمدة.', icon: '📺' },
-      { id: 'veille_presse', excelName: 'Veille de presse', titleAr: 'الرصد الصحفي للصحافة المكتوبة والإلكترونية', desc: 'جرد المقالات الصحفية وتصنيف نبرتها (POSITIF / NEGATIF / NEUTRE).', icon: '📰' },
-      { id: 'facebook', excelName: 'Facebook', titleAr: 'إحصائيات ومنشورات صفحة فيسبوك الرسمية', desc: 'متابعة منشورات صفحة ADE BORDJ BOU ARRERIDJ والمتابعين والتفاعل.', icon: '📘' },
-      { id: 'flache_infeau', excelName: "Flache InF'Eau", titleAr: 'نشرية فلاش أنفو الداخلية والخارجية', desc: 'متابعة إصدارات Flash InF’Eau، المواضيع المعالجة، والأرقام.', icon: '⚡' },
-      { id: 'comm_presse', excelName: 'Comm de presse', titleAr: 'البيانات الصحفية والإعلانات للزبائن', desc: 'توثيق البيانات الصحفية حول الأشغال والتذبذبات وقنوات النشر.', icon: '📢' },
-      { id: 'associations', excelName: 'Associations', titleAr: 'اللقاءات الدورية مع جمعيات الأحياء والمجتمع المدني', desc: 'متابعة جلسات الاستماع والتنسيق مع لجان الأحياء والجمعيات.', icon: '🤝' },
-      { id: 'youtube', excelName: 'YouTube', titleAr: 'روبورتاجات وفيديوهات قناة يوتيوب', desc: 'جرد التقارير المصورة والروبورتاجات الميدانية المنشورة.', icon: '🎬' }
+      { id: 'bilan_cato', excelName: 'Bilan du cato', titleAr: 'الحصيلة اليومية والشهرية لمركز الاستقبال الهاتفي CATO', desc: 'إدخال الشكاوى التقنية والتجارية وتجميعها آلياً في الجدول الرسمي (Nombre enregistré / Nombre traité).', icon: '📞', category: 'cato' },
+      { id: 'bilan_trimest', excelName: 'Bilan trimest', titleAr: 'الحصيلة الثلاثية والسنوية لـ CATO (مربوطة تلقائياً)', desc: 'تجميع شهري وثلاثي (Total T1 - T4) وسنوي آلي مباشرة من Bilan du cato.', icon: '📊', category: 'cato' },
+      { id: 'radio_tv', excelName: 'Radio et TV', titleAr: 'الرصد الإعلامي للإذاعة والتلفزيون (Tableau mensuel)', desc: 'متابعة التدخلات الإذاعية والتلفزيونية، عدد مرات البث والمدة والمصدر.', icon: '📺', category: 'media' },
+      { id: 'veille_presse', excelName: 'Veille de presse', titleAr: 'الرصد الصحفي للصحافة المكتوبة والإلكترونية', desc: 'جرد المقالات الصحفية وتصنيف نبرتها (POSITIF / NEGATIF / NEUTRE).', icon: '📰', category: 'media' },
+      { id: 'facebook', excelName: 'Facebook', titleAr: 'إحصائيات ومنشورات صفحة فيسبوك الرسمية', desc: 'متابعة منشورات صفحة ADE BORDJ BOU ARRERIDJ والمتابعين والتفاعل.', icon: '📘', category: 'digital' },
+      { id: 'flache_infeau', excelName: "Flache InF'Eau", titleAr: 'نشرية فلاش أنفو الداخلية والخارجية', desc: 'متابعة إصدارات Flash InF’Eau، المواضيع المعالجة، والأرقام.', icon: '⚡', category: 'internal' },
+      { id: 'comm_presse', excelName: 'Comm de presse', titleAr: 'البيانات الصحفية والإعلانات للزبائن', desc: 'توثيق البيانات الصحفية حول الأشغال والتذبذبات وقنوات النشر.', icon: '📢', category: 'media' },
+      { id: 'associations', excelName: 'Associations', titleAr: 'اللقاءات الدورية مع جمعيات الأحياء والمجتمع المدني', desc: 'متابعة جلسات الاستماع والتنسيق مع لجان الأحياء والجمعيات + الحصيلة الثلاثية.', icon: '🤝', category: 'field' },
+      { id: 'youtube', excelName: 'YouTube', titleAr: 'روبورتاجات وفيديوهات قناة يوتيوب', desc: 'جرد التقارير المصورة والروبورتاجات الميدانية المنشورة + الحصيلة الثلاثية.', icon: '🎬', category: 'digital' },
+      { id: 'registre_reclamations', excelName: 'Registre Réclamations', titleAr: 'سجل الشكاوى اليومية المفصل (خاص بالعمال و CATO)', desc: 'تسجيل ومتابعة الشكاوى اليومية للمواطنين حسب مركز التوزيع والبلدية والحي.', icon: '📋', category: 'cato' }
     ];
 
     const MONTHS_FR = [
@@ -1778,24 +1778,49 @@
         ? getAllSheetsMeta().filter((s) => s.id === 'registre_reclamations')
         : getAllSheetsMeta();
 
-      let html = isComplaintsOnly
-        ? `<div class="sidebar-section-title">فضاء عمال استقبال الشكاوى</div>`
-        : `
-          <button type="button" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}" onclick="navigateHome()">
-            <span class="nav-icon">🏠</span><span>لوحة القيادة</span><span class="nav-count">${records.length}</span>
-          </button>
-          <div class="sidebar-section-title">الجداول المعتمدة (${allSheets.length})</div>
+      if (isComplaintsOnly) {
+        nav.innerHTML = `
+          <div class="sidebar-section-title">فضاء عمال استقبال الشكاوى</div>
+          ${allSheets.map((s) => `
+            <button type="button" class="sidebar-link active" onclick="openSheet('${s.id}')">
+              <span class="nav-icon">${s.icon}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.titleAr)}</span>
+              <span class="nav-count">${records.filter((r) => r.sheetId === s.id).length}</span>
+            </button>
+          `).join('')}
         `;
-      allSheets.forEach((s) => {
-        const count = (s.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(s.id, false)).length;
-        html += `
-          <button type="button" class="sidebar-link ${activeSheetId === s.id ? 'active' : ''}" onclick="openSheet('${s.id}')">
-            <span class="nav-icon">${s.icon}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.titleAr)}</span>
-            <span class="nav-count">${count}</span>
-          </button>
-        `;
+        return;
+      }
+
+      const groups = [
+        { key: 'cato', title: '1. مركز الاستقبال الهاتفي CATO' },
+        { key: 'media', title: '2. الرصد الإعلامي والبيانات' },
+        { key: 'digital', title: '3. التواصل الرقمي والمرئي' },
+        { key: 'internal', title: '4. النشرية الداخلية والجمعيات' }
+      ];
+
+      let html = `
+        <button type="button" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}" onclick="navigateHome()">
+          <span class="nav-icon">🏠</span><span>لوحة القيادة الرئيسية</span><span class="nav-count">${records.length}</span>
+        </button>
+      `;
+
+      groups.forEach((g) => {
+        const items = allSheets.filter((s) => (g.key === 'internal' ? (s.category === 'internal' || s.category === 'field' || s.isCustom) : s.category === g.key));
+        if (items.length === 0) return;
+        html += `<div class="sidebar-section-title">${g.title}</div>`;
+        items.forEach((s) => {
+          const count = (s.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(s.id, false)).length;
+          html += `
+            <button type="button" class="sidebar-link ${activeSheetId === s.id ? 'active' : ''}" onclick="openSheet('${s.id}')">
+              <span class="nav-icon">${s.icon}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.excelName)}</span>
+              <span class="nav-count">${count}</span>
+            </button>
+          `;
+        });
       });
+
       nav.innerHTML = html;
     }
 
@@ -1824,20 +1849,24 @@
       const allSheets = getAllSheetsMeta().filter((s) => !homeQuery || `${s.excelName} ${s.titleAr}`.toLowerCase().includes(homeQuery));
       grid.innerHTML = allSheets.map((sheet, idx) => {
         const count = (sheet.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(sheet.id, false)).length;
+        const isEmpty = count === 0;
         return `
-          <div onclick="openSheet('${sheet.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-[#108bca] p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between">
+          <div onclick="openSheet('${sheet.id}')" class="bg-white rounded-2xl border ${isEmpty ? 'border-slate-200' : 'border-sky-200'} hover:border-[#108bca] p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between">
             <div>
-              <div class="flex items-start justify-between">
+              <div class="flex items-start justify-between gap-2">
                 <span class="text-2xl">${sheet.icon}</span>
                 <div class="flex items-center gap-1.5">
-                  <span dir="ltr" class="text-xs font-extrabold bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(sheet.excelName)}</span>
-                  <span class="text-xs font-extrabold bg-[#108bca] text-white px-2.5 py-1 rounded-lg">${count}</span>
+                  <span dir="ltr" class="text-xs font-extrabold bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg">${escapeHtml(sheet.excelName)}</span>
+                  <span class="text-xs font-extrabold ${isEmpty ? 'bg-slate-200 text-slate-600' : 'bg-[#108bca] text-white'} px-2.5 py-1 rounded-lg">${count}</span>
                 </div>
               </div>
               <h3 class="text-base font-extrabold text-slate-900 mt-3">${idx + 1}. ${escapeHtml(sheet.titleAr)}</h3>
-              <p class="text-xs text-slate-500 mt-1">${escapeHtml(sheet.desc)}</p>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">${escapeHtml(sheet.desc)}</p>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between text-xs font-bold text-[#108bca]"><span>فتح الجدول</span><span>←</span></div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#108bca]">
+              <span>${isEmpty ? 'فتح للإدخال' : 'عرض وتعديل الجدول'}</span>
+              <span>←</span>
+            </div>
           </div>
         `;
       }).join('');
@@ -1983,7 +2012,7 @@
           { key: 'organisme', label: 'Organisme de presse', type: 'text', required: true },
           { key: 'page', label: 'Page', type: 'text' },
           { key: 'date', label: 'Date de parution', type: 'date', defaultVal: today, required: true },
-          { key: 'titre_page', label: "Titre de l'article", type: 'text', required: true, span2: true },
+          { key: 'titre_page', label: "Titre et page de l'article", type: 'text', required: true, span2: true },
           { key: 'auteur', label: 'Auteur', type: 'text' },
           { key: 'source', label: 'Source', type: 'text', defaultVal: 'ADE BORDJ BOU ARRERIDJ' },
           { key: 'tonalite', label: 'Tonalité', type: 'select', options: ['POSITIF', 'NEUTRE', 'NEGATIF'], required: true },
@@ -2165,10 +2194,18 @@
       document.getElementById('officialDocTitleAr').textContent = sheet.titleAr;
       document.getElementById('officialPeriodBadge').textContent = getFormattedPeriodLabel();
 
+      const btnModeDetail = document.getElementById('btnModeDetail');
+      const btnModeTrimest = document.getElementById('btnModeTrimest');
+      if (btnModeDetail && btnModeTrimest) {
+        btnModeDetail.className = subViewMode === 'detail' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+        btnModeTrimest.className = subViewMode === 'trimest' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      }
+
       const container = document.getElementById('officialTableContainer');
       if (sheet.id === 'bilan_cato') renderBilanCatoTable(container);
       else if (sheet.id === 'bilan_trimest') renderBilanTrimestTable(container);
       else if (sheet.id === 'registre_reclamations') renderRegistreReclamationsTable(container, sheet);
+      else if ((sheet.id === 'associations' || sheet.id === 'youtube') && subViewMode === 'trimest') renderSimpleQuarterlyTable(container, sheet);
       else renderGenericOfficialTable(container, sheet);
 
       const design = adminConfig.sheetDesigns?.[sheet.id];
@@ -2184,10 +2221,14 @@
 
       if (table) {
         table.classList.add('data-table');
+        const listCount = (sheet.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(sheet.id, true)).length;
         document.getElementById('tableToolbar').innerHTML = `
-          <span class="text-xs font-extrabold">الجدول الرسمي المعتمد</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-800">الجدول الرسمي المعتمد</span>
+            <span class="badge badge-blue">${listCount} سجل</span>
+          </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="admin-only-el btn btn-outline btn-sm text-sky-700" onclick="cleanImportedNoiseRows()">🧹 حذف صفوف الأشهر والترويسات</button>
+            <button type="button" class="admin-only-el btn btn-outline btn-sm text-sky-700" onclick="cleanImportedNoiseRows()">🧹 تنظيف الترويسات والأشهر</button>
             <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
             <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
           </div>
@@ -2199,163 +2240,74 @@
       }
     };
 
-    window.toggleReclamationStatusQuick = function (id) {
-      const rec = records.find((r) => r.id === id);
-      if (!rec) return;
-      const cur = rec.data?.statut || '';
-      const isDone = cur.includes('Traitée');
-      rec.data.statut = isDone ? 'En cours (قيد المعالجة)' : 'Traitée (معالجة)';
-      if (!isDone && !rec.data.date_traitement) rec.data.date_traitement = getTodayStr();
-      rec.updatedAt = Date.now();
-      saveRecordToStore(rec);
-      showToast(isDone ? 'تمت إعادة الشكوى إلى قيد المعالجة.' : 'تم تأكيد معالجة الشكوى بنجاح!', 'success');
-    };
-
-    function renderBilanCatoTable(container) {
-      const list = filterByDateAndKeyword('bilan_cato', true);
-      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
-      const regTotals = {}, trtTotals = {};
-      keys.forEach((k) => {
-        regTotals[k] = list.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
-        trtTotals[k] = list.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
-      });
-      const totalReg = keys.reduce((s, k) => s + regTotals[k], 0);
-      const totalTrt = keys.reduce((s, k) => s + trtTotals[k], 0);
-      const rate = totalReg > 0 ? ((totalTrt / totalReg) * 100).toFixed(1) : '0.0';
-      const obsCombined = list.map((r) => r.data.observation).filter(Boolean).join(' | ');
-
-      container.innerHTML = `
-        <table class="excel-grid text-xs sm:text-sm" dir="ltr">
-          <thead>
-            <tr class="bg-[#108bca] text-white font-extrabold">
-              <th rowspan="2" class="p-2.5 text-center w-44">Unité</th>
-              <th colspan="4" class="p-2 text-center">Réclamation technique</th>
-              <th colspan="4" class="p-2 text-center">Doléance Commerciale</th>
-              <th rowspan="2" class="p-2.5 text-center">Observation</th>
-            </tr>
-            <tr class="bg-[#0b6ea1] text-white font-bold text-xs">
-              <th class="p-2">Fuite</th><th class="p-2">Manque d'eau</th><th class="p-2">Qualité</th><th class="p-2">Divers</th>
-              <th class="p-2">Surfacturation</th><th class="p-2">Erreur index</th><th class="p-2">Absence facture</th><th class="p-2">Divers</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="bg-white font-bold">
-              <td class="p-2.5 font-extrabold bg-slate-50">Nombre enregistré</td>
-              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold">${regTotals[k]}</td>`).join('')}
-              <td rowspan="3" class="p-2.5 text-right align-top text-xs" dir="rtl">${escapeHtml(obsCombined || '—')}</td>
-            </tr>
-            <tr class="bg-emerald-50/40 font-bold">
-              <td class="p-2.5 font-extrabold bg-emerald-50">Nombre traité</td>
-              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold text-emerald-800">${trtTotals[k]}</td>`).join('')}
-            </tr>
-            <tr class="bg-[#e6f4fb] font-extrabold">
-              <td class="p-2.5 text-[#0b6ea1]">Total</td>
-              <td colspan="4" class="p-2.5 text-center">Enregistrées : ${totalReg}</td>
-              <td colspan="4" class="p-2.5 text-center text-emerald-800">Traitées : ${totalTrt} (${rate}%)</td>
-            </tr>
-          </tbody>
-        </table>
-      `;
-      const logBox = document.getElementById('catoDailyLogTableContainer');
-      const badge = document.getElementById('catoDailyCountBadge');
-      if (badge) badge.textContent = `${list.length} يوم`;
-      if (logBox) {
-        logBox.innerHTML = list.map((r, i) => `
-          <div class="flex items-center justify-between border-b p-2 text-xs">
-            <span class="font-bold">${i + 1}. ${r.data.date} — ${escapeHtml(r.data.observation || '')}</span>
-            <div class="flex gap-1">
-              <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
-              <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
-            </div>
-          </div>
-        `).join('');
-      }
-    }
-
-    function renderBilanTrimestTable(container) {
-      const year = document.getElementById('trimestYearSelect')?.value || '2026';
-      const catoYear = records.filter((r) => r.sheetId === 'bilan_cato' && (r.data?.date || '').startsWith(year));
-      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
-      const monthly = MONTHS_FR.map((m) => {
-        const ym = `${year}-${m.num}`;
-        const mRecs = catoYear.filter((r) => (r.data?.date || '').startsWith(ym));
-        const vals = {};
-        let enr = 0, trt = 0;
-        keys.forEach((k) => {
-          vals[k] = mRecs.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
-          enr += vals[k];
-          trt += mRecs.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
-        });
-        return { ...m, ym, enr, trt, vals };
-      });
+    function renderSimpleQuarterlyTable(container, sheet) {
+      const year = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      const allYearItems = records.filter((r) => r.sheetId === sheet.id && (r.data?.date || '').startsWith(year));
       let rowsHtml = '';
       for (let q = 1; q <= 4; q++) {
-        const qSlice = monthly.filter((m) => m.q === q);
-        qSlice.forEach((m) => {
-          rowsHtml += `<tr><td class="p-2 font-bold">${m.name}</td><td class="p-2 text-center font-bold">${m.enr}</td><td class="p-2 text-center font-bold">${m.trt}</td>${keys.map((k) => `<td class="p-2 text-center">${m.vals[k]}</td>`).join('')}<td class="p-1"><input type="text" value="${escapeHtml(monthObsMap[m.ym] || '')}" onchange="saveMonthObs('${m.ym}', this.value)" class="w-full text-xs border-b" /></td></tr>`;
+        const qMonths = MONTHS_FR.filter((m) => m.q === q);
+        let qTotal = 0;
+        qMonths.forEach((m) => {
+          const ym = `${year}-${m.num}`;
+          const cnt = allYearItems.filter((r) => (r.data?.date || '').startsWith(ym)).length;
+          qTotal += cnt;
+          rowsHtml += `
+            <tr>
+              <td class="p-2 font-bold">${m.name} ${year}</td>
+              <td class="p-2 text-center font-extrabold">${cnt}</td>
+              <td class="p-1"><input type="text" value="${escapeHtml(monthObsMap[`${sheet.id}_${ym}`] || '')}" onchange="saveMonthObs('${sheet.id}_${ym}', this.value)" class="w-full text-xs border-b px-1" /></td>
+            </tr>
+          `;
         });
-        const qEnr = qSlice.reduce((s, m) => s + m.enr, 0);
-        const qTrt = qSlice.reduce((s, m) => s + m.trt, 0);
-        rowsHtml += `<tr class="bg-[#e6f4fb] font-extrabold"><td class="p-2">Total T${q}</td><td class="p-2 text-center">${qEnr}</td><td class="p-2 text-center">${qTrt}</td>${keys.map((k) => `<td class="p-2 text-center">${qSlice.reduce((s, m) => s + m.vals[k], 0)}</td>`).join('')}<td></td></tr>`;
-      }
-      container.innerHTML = `<table class="excel-grid text-xs" dir="ltr"><thead><tr class="bg-[#108bca] text-white font-extrabold"><th class="p-2">Période</th><th class="p-2">Enregistré</th><th class="p-2">Traité</th><th class="p-2">Fuite</th><th class="p-2">Manque</th><th class="p-2">Qualité</th><th class="p-2">Div.Tech</th><th class="p-2">Surfact</th><th class="p-2">Index</th><th class="p-2">Abs.Fact</th><th class="p-2">Div.Comm</th><th class="p-2">Obs</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
-    }
-
-    function renderRegistreReclamationsTable(container, sheet) {
-      const list = filterByDateAndKeyword('registre_reclamations', true);
-      const isFr = adminConfig.reclamationsLang === 'fr';
-      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
-      const total = list.length;
-      const doneCount = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
-      const pendingCount = total - doneCount;
-
-      const kpiStrip = document.getElementById('reclamationsKpiStrip');
-      if (kpiStrip) {
-        kpiStrip.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 p-3 text-center"><p class="text-[11px] font-bold text-slate-500">إجمالي الشكاوى</p><p class="text-lg font-extrabold text-[#108bca]">${total}</p></div>
-          <div class="bg-white rounded-xl border border-amber-200 p-3 text-center"><p class="text-[11px] font-bold text-amber-700">قيد المعالجة</p><p class="text-lg font-extrabold text-amber-600">${pendingCount}</p></div>
-          <div class="bg-white rounded-xl border border-emerald-200 p-3 text-center"><p class="text-[11px] font-bold text-emerald-700">تمت المعالجة</p><p class="text-lg font-extrabold text-emerald-600">${doneCount}</p></div>
-          <div class="bg-white rounded-xl border border-sky-200 p-3 text-center"><p class="text-[11px] font-bold text-sky-700">نسبة المعالجة</p><p class="text-lg font-extrabold text-sky-700">${total > 0 ? Math.round((doneCount / total) * 100) : 0}%</p></div>
+        rowsHtml += `
+          <tr class="bg-[#e6f4fb] font-extrabold text-[#0b6ea1]">
+            <td class="p-2">Total Trimestre T${q}</td>
+            <td class="p-2 text-center">${qTotal}</td>
+            <td class="p-2"></td>
+          </tr>
         `;
       }
-
       container.innerHTML = `
-        <table class="excel-grid text-xs" dir="${isFr ? 'ltr' : 'rtl'}">
+        <table class="excel-grid text-xs" dir="ltr">
           <thead>
             <tr class="bg-[#108bca] text-white font-extrabold">
-              <th class="p-2 text-center">${isFr ? 'N°' : '#'}</th>
-              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(isFr ? (f.labelFr || f.label) : getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
-              <th class="no-print p-2.5 text-center">${isFr ? 'Actions' : 'إجراءات'}</th>
+              <th class="p-2.5 text-center">Mois / Trimestre</th>
+              <th class="p-2.5 text-center">Nombre (${escapeHtml(sheet.excelName)})</th>
+              <th class="p-2.5 text-center">Observation</th>
             </tr>
           </thead>
-          <tbody>
-            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
-              const isDone = (r.data?.statut || '').includes('Traitée');
-              return `
-                <tr class="${isDone ? 'bg-emerald-50/40' : ''}">
-                  <td class="p-2 text-center font-bold">${idx + 1}</td>
-                  ${fields.map((f) => {
-                    const v = String(r.data?.[f.key] ?? '');
-                    if (f.key === 'statut') {
-                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${isDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${escapeHtml(v)}</button></td>`;
-                    }
-                    return `<td class="p-2 text-center font-semibold">${escapeHtml(v)}</td>`;
-                  }).join('')}
-                  <td class="no-print p-2 text-center whitespace-nowrap">
-                    <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
-                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
+          <tbody>${rowsHtml}</tbody>
+          <tfoot>
+            <tr class="bg-[#0b6ea1] text-white font-extrabold">
+              <td class="p-2.5 text-center">TOTAL ANNUEL ${year}</td>
+              <td class="p-2.5 text-center">${allYearItems.length}</td>
+              <td class="p-2.5"></td>
+            </tr>
+          </tfoot>
         </table>
       `;
     }
-
     function renderGenericOfficialTable(container, sheet) {
       const list = filterByDateAndKeyword(sheet.id, true);
       const fields = getSheetFieldDefinitions(sheet.id);
+
+      let extraSummary = `TOTAL : ${list.length}`;
+      if (sheet.id === 'radio_tv') {
+        const totalPassages = list.reduce((s, r) => s + Number(r.data?.passages || 0), 0);
+        extraSummary = `TOTAL ÉMISSIONS : ${list.length}  |  TOTAL PASSAGES : ${totalPassages}`;
+      } else if (sheet.id === 'veille_presse') {
+        const pos = list.filter((r) => String(r.data?.tonalite || '').toUpperCase() === 'POSITIF').length;
+        const neg = list.filter((r) => String(r.data?.tonalite || '').toUpperCase() === 'NEGATIF').length;
+        extraSummary = `TOTAL ARTICLES : ${list.length}  |  POSITIF : ${pos}  |  NEGATIF : ${neg}`;
+      } else if (sheet.id === 'facebook') {
+        const maxFol = list.reduce((m, r) => Math.max(m, Number(r.data?.followers || 0)), 0);
+        const totalReact = list.reduce((s, r) => s + Number(r.data?.reactivite || 0), 0);
+        extraSummary = `TOTAL PUBLICATIONS : ${list.length}  |  FOLLOWERS MAX : ${maxFol}  |  RÉACTIVITÉ : ${totalReact}`;
+      } else if (sheet.id === 'comm_presse') {
+        const totalPassages = list.reduce((s, r) => s + Number(r.data?.passages || 0), 0);
+        extraSummary = `TOTAL COMMUNIQUÉS : ${list.length}  |  TOTAL PASSAGES : ${totalPassages}`;
+      }
+
       container.innerHTML = `
         <table class="excel-grid text-xs" dir="ltr">
           <thead>
@@ -2369,7 +2321,15 @@
             ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => `
               <tr>
                 <td class="p-2 text-center font-bold">${idx + 1}</td>
-                ${fields.map((f) => `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
+                ${fields.map((f) => {
+                  const val = String(r.data?.[f.key] ?? '');
+                  if (f.key === 'tonalite') {
+                    const up = val.toUpperCase();
+                    const cls = up === 'POSITIF' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : up === 'NEGATIF' ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-slate-100 text-slate-700 border-slate-300';
+                    return `<td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold border ${cls}">${escapeHtml(val)}</span></td>`;
+                  }
+                  return `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(val)}</td>`;
+                }).join('')}
                 <td class="no-print p-2 text-center whitespace-nowrap">
                   <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
                   <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
@@ -2379,7 +2339,7 @@
           </tbody>
           <tfoot>
             <tr class="bg-[#e6f4fb] font-extrabold">
-              <td colspan="${fields.length + 2}" class="p-2.5 text-center">TOTAL : ${list.length}</td>
+              <td colspan="${fields.length + 2}" class="p-2.5 text-center">${extraSummary}</td>
             </tr>
           </tfoot>
         </table>
@@ -2786,12 +2746,29 @@
     window.importWorkbookXLSX = function (event) {
       const file = event.target.files?.[0];
       if (!file || typeof XLSX === 'undefined') return;
-      showToast('جاري استيراد وفلترة بيانات ملف Excel...', 'success');
+      showToast('جاري تحليل واستيراد أوراق ملف Excel الرسمي...', 'success');
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
           let importedCount = 0;
+
+          const detectMonthFromBanner = (txt) => {
+            const lower = txt.toLowerCase();
+            const yrMatch = lower.match(/(20\d{2})/);
+            const yr = yrMatch ? yrMatch[1] : '2026';
+            const mMap = [
+              ['janvier', '01'], ['jan', '01'], ['février', '02'], ['fevrier', '02'], ['fév', '02'],
+              ['mars', '03'], ['avril', '04'], ['avr', '04'], ['mai', '05'], ['juin', '06'],
+              ['juillet', '07'], ['juil', '07'], ['août', '08'], ['aout', '08'],
+              ['septembre', '09'], ['sept', '09'], ['octobre', '10'], ['oct', '10'],
+              ['novembre', '11'], ['nov', '11'], ['décembre', '12'], ['decembre', '12'], ['déc', '12']
+            ];
+            for (const [k, num] of mMap) {
+              if (lower.includes(k)) return `${yr}-${num}-15`;
+            }
+            return '';
+          };
 
           wb.SheetNames.forEach((name) => {
             const normName = name.toLowerCase().trim();
@@ -2802,20 +2779,54 @@
             if (!sheet || sheet.id === 'bilan_trimest') return;
 
             const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+
+            // Special parser for Bilan du cato official 2-row blocks (Nombre enregistré / Nombre traité)
+            if (sheet.id === 'bilan_cato') {
+              let currentMonthDate = '2026-01-15';
+              for (let r = 0; r < matrix.length; r++) {
+                const row = matrix[r] || [];
+                const joined = row.map((c) => String(c || '').trim()).join(' ');
+                const detectedDate = detectMonthFromBanner(joined);
+                if (detectedDate && !/nombre enregistr/i.test(joined)) {
+                  currentMonthDate = detectedDate;
+                }
+                const firstCell = String(row[0] ?? row[1] ?? '').toLowerCase();
+                if (firstCell.includes('enregistr')) {
+                  const startCol = String(row[0] ?? '').toLowerCase().includes('enregistr') ? 1 : 2;
+                  const nextRow = matrix[r + 1] || [];
+                  const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+                  const data = { date: currentMonthDate, observation: String(row[startCol + 8] || '').trim() };
+                  let sumCheck = 0;
+                  keys.forEach((k, idx) => {
+                    const regVal = Number(row[startCol + idx] || 0);
+                    const trtVal = Number(nextRow[startCol + idx] || 0);
+                    data[`reg_${k}`] = isNaN(regVal) ? 0 : regVal;
+                    data[`trt_${k}`] = isNaN(trtVal) ? 0 : trtVal;
+                    sumCheck += data[`reg_${k}`] + data[`trt_${k}`];
+                  });
+                  if (sumCheck > 0) {
+                    records.push({ id: `imp_cato_${Date.now()}_${importedCount}`, sheetId: 'bilan_cato', data, updatedAt: Date.now() });
+                    importedCount++;
+                  }
+                }
+              }
+              return;
+            }
+
             const fields = getSheetFieldDefinitions(sheet.id);
             const fieldLabelsLower = fields.map((f) => f.label.toLowerCase().trim());
 
             let headerRowIdx = -1;
             let colMap = {};
 
-            for (let r = 0; r < Math.min(matrix.length, 25); r++) {
+            for (let r = 0; r < Math.min(matrix.length, 30); r++) {
               const rowCells = (matrix[r] || []).map((c) => String(c || '').toLowerCase().trim());
               let matches = 0;
               const tempMap = {};
               rowCells.forEach((cellTxt, cIdx) => {
                 if (!cellTxt) return;
-                const fIdx = fieldLabelsLower.findIndex((lbl) => cellTxt === lbl || (lbl.length > 3 && cellTxt.includes(lbl)));
-                if (fIdx >= 0) {
+                const fIdx = fieldLabelsLower.findIndex((lbl) => cellTxt === lbl || (lbl.length > 3 && cellTxt.includes(lbl)) || (cellTxt.length > 3 && lbl.includes(cellTxt)));
+                if (fIdx >= 0 && tempMap[fields[fIdx].key] === undefined) {
                   tempMap[fields[fIdx].key] = cIdx;
                   matches++;
                 }
@@ -2827,18 +2838,27 @@
               }
             }
 
+            let activeMonthAnchor = getTodayStr();
             const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 0;
             for (let r = startRow; r < matrix.length; r++) {
               const row = matrix[r] || [];
               const nonEmpty = row.map((v) => String(v ?? '').trim()).filter(Boolean);
               if (nonEmpty.length === 0) continue;
+
+              const rowJoined = nonEmpty.join(' ');
+              const monthBanner = detectMonthFromBanner(rowJoined);
+              if (monthBanner && nonEmpty.length <= 2) {
+                activeMonthAnchor = monthBanner;
+                continue;
+              }
+
               if (isNoiseRowValues(nonEmpty)) continue;
 
-              const rowJoinedLower = nonEmpty.join(' ').toLowerCase();
+              const rowJoinedLower = rowJoined.toLowerCase();
               if (rowJoinedLower.includes('total') && nonEmpty.length <= 3) continue;
               if (fieldLabelsLower.filter((lbl) => lbl && rowJoinedLower.includes(lbl)).length >= 2) continue;
 
-              const data = { date: getTodayStr() };
+              const data = { date: activeMonthAnchor };
               let hasMeaningfulContent = false;
 
               if (headerRowIdx >= 0) {
@@ -2880,7 +2900,7 @@
           persistLocalCache();
           refreshAllViews();
           if (importedCount > 0) pushAllLocalDataToCloud();
-          showToast(`تم استيراد ${importedCount} سجل نظيف بدون ترويسات أو أشهر زائدة!`, 'success');
+          showToast(`تم استيراد ${importedCount} سجل رسمي نظيف من ملف Excel بنجاح!`, 'success');
         } catch (err) {
           showToast('حدث خطأ أثناء قراءة ملف Excel.', 'error');
         }
