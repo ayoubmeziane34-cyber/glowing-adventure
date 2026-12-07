@@ -2404,123 +2404,141 @@
       const radioTv = inRange('radio_tv');
       const fb = inRange('facebook');
       const yt = inRange('youtube');
-      const assoc = inRange('associations');
       const cato = inRange('bilan_cato');
 
+      const pad2 = (n) => String(n).padStart(2, '0');
       const monthsSeq = getMonthsSequenceInRange(start, end);
-      const formatMonthBreakdown = (items) => {
-        if (!items.length) return '0';
-        const parts = monthsSeq.map((m) => {
-          const cnt = items.filter((r) => (r.data?.date || '').startsWith(m.ym)).length;
-          return cnt > 0 ? `${cnt} في شهر ${m.label}` : '';
-        }).filter(Boolean);
-        return parts.length > 0 ? `${items.length} (${parts.join('، ')})` : `${items.length}`;
+
+      const renderMonthlyLines = (items, lineBuilder) => {
+        if (monthsSeq.length === 0) return '<p style="margin:2px 0;">لا شيء</p>';
+        return monthsSeq.map((m) => {
+          const mItems = items.filter((r) => (r.data?.date || '').startsWith(m.ym));
+          const lines = mItems.length === 0
+            ? '<p style="margin:2px 0 6px; padding-right:16px;">لا شيء</p>'
+            : mItems.map((r) => `<p style="margin:2px 0; padding-right:16px;">${lineBuilder(r)}</p>`).join('');
+          return `
+            <p style="margin:8px 0 2px; font-weight:800; text-decoration:underline;">${escapeHtml(m.label)}</p>
+            ${lines}
+          `;
+        }).join('');
       };
 
       const posPresse = presse.filter((p) => (p.data?.tonalite || '').toUpperCase() === 'POSITIF');
       const negPresse = presse.filter((p) => (p.data?.tonalite || '').toUpperCase() === 'NEGATIF');
-      const neuPresse = presse.filter((p) => (p.data?.tonalite || '').toUpperCase() === 'NEUTRE');
 
-      const catoCategories = [
-        { key: 'manque', label: 'التذبذب ونقص التزويد بالمياه (Manque d’eau)' },
-        { key: 'fuite', label: 'التسربات المائية في الشبكة (Fuites d’eau)' },
-        { key: 'qualite', label: 'نوعية المياه (Qualité de l’eau)' },
-        { key: 'abs_fact', label: 'عدم استلام الفواتير (Absence de facture)' },
-        { key: 'surfact', label: 'الاحتجاج على الفوترة الزائدة (Surfacturation)' },
-        { key: 'index', label: 'أخطاء قراءة العدادات (Erreur d’index)' },
-        { key: 'divers_tech', label: 'متفرقات تقنية (Divers technique)' },
-        { key: 'divers_comm', label: 'متفرقات تجارية واستفسارات (Divers commercial)' }
-      ];
+      // Separate Radio vs TV interventions from radio_tv sheet
+      const isTvEntry = (r) => {
+        const ch = `${r.data?.chaine || ''} ${r.data?.emission || ''}`.toLowerCase();
+        return /tv|تلفز|قناة|الوطنية|الشروق|النهار|الجزائرية|الأوراس|ديزاد|مباشر/.test(ch);
+      };
+      const radioOnly = radioTv.filter((r) => !isTvEntry(r));
+      const tvOnly = radioTv.filter((r) => isTvEntry(r));
 
-      const catStats = catoCategories.map((c) => {
-        const reg = cato.reduce((s, r) => s + Number(r.data?.[`reg_${c.key}`] || 0), 0);
-        const trt = cato.reduce((s, r) => s + Number(r.data?.[`trt_${c.key}`] || 0), 0);
-        return { ...c, reg, trt };
-      });
+      // Unique Facebook themes/titles
+      const fbThemes = [...new Set(fb.map((f) => (f.data?.type_pub || '').trim()).filter(Boolean))];
 
-      const totalReg = catStats.reduce((s, c) => s + c.reg, 0);
-      const totalTrt = catStats.reduce((s, c) => s + c.trt, 0);
-      const trtPct = totalReg > 0 ? ((totalTrt / totalReg) * 100).toFixed(1) : '0.0';
+      // CATO 1593 exact breakdown matching the official document
+      const sumReg = (k) => cato.reduce((s, r) => s + Number(r.data?.[`reg_${k}`] || 0), 0);
+      const sumTrt = (k) => cato.reduce((s, r) => s + Number(r.data?.[`trt_${k}`] || 0), 0);
+
+      const catoManque = sumReg('manque');
+      const catoFuite = sumReg('fuite');
+      const catoQualite = sumReg('qualite');
+      const catoAbsFact = sumReg('abs_fact');
+      const catoDiversTech = sumReg('divers_tech');
+      const catoDiversComm = sumReg('divers_comm');
+      const catoSurfact = sumReg('surfact');
+      const catoIndex = sumReg('index');
+
+      const totalCalls = catoManque + catoFuite + catoQualite + catoAbsFact + catoDiversTech + catoDiversComm + catoSurfact + catoIndex;
+      const totalProcessed = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index']
+        .reduce((s, k) => s + sumTrt(k), 0);
+
+      const endDateAr = formatArabicDateLabel(end);
+      const startDateAr = formatArabicDateLabel(start);
 
       document.getElementById('wordBilanPreviewBox').innerHTML = `
-        <div style="font-family: 'Cairo', 'Traditional Arabic', Arial, sans-serif; line-height: 1.9; color: #0f172a; font-size: 13.5px;" dir="rtl">
-          <div style="text-align: center; border-bottom: 3px double #0b6ea1; padding-bottom: 12px; margin-bottom: 18px;">
-            <p style="margin: 0; font-size: 12px; color: #334155;">الجمهورية الجزائرية الديمقراطية الشعبية</p>
-            <p style="margin: 2px 0; font-weight: 800; font-size: 14px;">${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.zoneNameAr)} / ${escapeHtml(adminConfig.unitNameAr)}</p>
-            <p style="margin: 2px 0; font-weight: 700; color: #0b6ea1;">خلية الاتصال ومركز الاستقبال الهاتفي CATO (${escapeHtml(adminConfig.greenPhone)})</p>
-            <h2 style="margin: 10px 0 4px; color: #075f8c; font-size: 19px; text-decoration: underline;">ملخص حصيلة نشاطات خلية الاتصال ومركز الاستقبال الهاتفي</h2>
-            <p style="margin: 0; font-size: 12.5px; color: #475569;">الفترة الممتدة من <strong>${escapeHtml(formatArabicDateLabel(start))}</strong> إلى غاية <strong>${escapeHtml(formatArabicDateLabel(end))}</strong></p>
+        <div style="font-family: 'Cairo', 'Traditional Arabic', Arial, sans-serif; line-height: 1.85; color: #000000; font-size: 14px;" dir="rtl">
+          <div style="text-align: center; margin-bottom: 18px;">
+            <p style="margin: 0; font-weight: 800; font-size: 16px;">${escapeHtml(adminConfig.orgNameAr)} ${escapeHtml(adminConfig.unitNameAr)}</p>
+            <p style="margin: 2px 0; font-weight: 800; font-size: 15px;">فيما يخص حصيلة نشاطات خلية الاتصال</p>
+            <p style="margin: 2px 0; font-weight: 800; font-size: 14.5px;">للفترة الممتدة من ${escapeHtml(startDateAr)} إلى غاية ${escapeHtml(endDateAr)}</p>
           </div>
 
-          <p style="text-align: justify; margin-bottom: 14px;">
-            في إطار تجسيد استراتيجية المؤسسة العمومية الجزائرية للمياه الرامية إلى تعزيز جسور التواصل الجواري مع الزبائن وتحسين الخدمة العمومية للمياه، سطّرت خلية الاتصال لوحدة <strong>${escapeHtml(adminConfig.unitNameAr)}</strong> بالتنسيق مع مركز الاستقبال الهاتفي <strong>CATO (${escapeHtml(adminConfig.greenPhone)})</strong> برنامجاً مكثفاً خلال الفترة الممتدة من <strong>${escapeHtml(formatArabicDateLabel(start))}</strong> إلى غاية <strong>${escapeHtml(formatArabicDateLabel(end))}</strong>، تلخصت نتائجه في المحاور التالية:
-          </p>
+          <!-- المحور الأول -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الأول:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد البيانات الصحفية: ${pad2(comm.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">المقالات الصحفية: ${pad2(presse.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المقالات الصحفية السلبية: ${pad2(negPresse.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">المقالات الصحفية الإيجابية: ${pad2(posPresse.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين المقالات الصحفية الإيجابية:</p>
+            ${renderMonthlyLines(posPresse, (r) => `${escapeHtml(r.data?.organisme || '')} ${escapeHtml(r.data?.titre_page || '')}`)}
+            ${negPresse.length > 0 ? `
+              <p style="margin: 8px 0 2px; font-weight: 800;">عناوين المقالات الصحفية السلبية:</p>
+              ${negPresse.map((r) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(r.data?.organisme || '')} ${escapeHtml(r.data?.titre_page || '')}</p>`).join('')}
+            ` : ''}
+          </div>
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور الأول: الرصد الصحفي والبيانات الصحفية (Veille &amp; Communiqués de presse)</h3>
-          <ul style="margin: 0; padding-right: 22px;">
-            <li><strong>المقالات الصحفية المرصودة:</strong> تم رصد ما مجموعه <strong>${presse.length}</strong> مقالاً صحفياً عبر مختلف الجرائد الوطنية والمواقع الإخبارية، موزعة كما يلي:
-              <br/>— مقالات إيجابية (Positif): <strong>${formatMonthBreakdown(posPresse)}</strong>.
-              <br/>— مقالات سلبية (Négatif): <strong>${formatMonthBreakdown(negPresse)}</strong>.
-              ${neuPresse.length > 0 ? `<br/>— مقالات محايدة (Neutre): <strong>${formatMonthBreakdown(neuPresse)}</strong>.` : ''}
-            </li>
-            <li><strong>البيانات الصحفية الصادرة للزبائن:</strong> تم تحرير ونشر <strong>${formatMonthBreakdown(comm)}</strong> بياناً صحفياً لإعلام المواطنين بمختلف الأشغال والتذبذبات واستئناف التزويد بالمياه.</li>
-          </ul>
+          <!-- المحور الثاني -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الثاني:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد الفلاش أنفو المنجز إلى غاية: ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">العدد الإجمالي: ${pad2(flash.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين المواضيع المتناولة:</p>
+            ${renderMonthlyLines(flash, (r) => `${escapeHtml(r.data?.theme || r.data?.intitule || '')}`)}
+          </div>
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور الثاني: النشرية الإعلامية فلاش أنفو (Flash InF'Eau)</h3>
-          <ul style="margin: 0; padding-right: 22px;">
-            <li>تم إعداد وإصدار <strong>${formatMonthBreakdown(flash)}</strong> نشرية <strong>Flash InF'Eau</strong> لتغطية مختلف التدخلات الميدانية، المشاريع، والأنشطة التحسيسية للوحدة.</li>
-            ${flash.length > 0 ? `<li><strong>أبرز المواضيع المعالجة:</strong> ${flash.slice(0, 6).map((f) => escapeHtml(f.data?.theme || f.data?.intitule || '')).filter(Boolean).join('، ')}.</li>` : ''}
-          </ul>
+          <!-- المحور الثالث -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الثالث:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المشاركات في الحصص الإذاعية إلى غاية ${escapeHtml(endDateAr)} : ${pad2(radioOnly.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين الحصص الإذاعية:</p>
+            ${radioOnly.length === 0
+              ? '<p style="margin:2px 0; padding-right:16px;">لا شيء</p>'
+              : radioOnly.map((r) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(r.data?.emission || r.data?.chaine || '')}</p>`).join('')}
+          </div>
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور الثالث: الحصص والتدخلات الإذاعية والتلفزيونية (Radio &amp; TV)</h3>
-          <ul style="margin: 0; padding-right: 22px;">
-            <li>سجلت إطارات الوحدة <strong>${formatMonthBreakdown(radioTv)}</strong> تدخلاً وحصة إعلامية عبر أمواج الإذاعة المحلية والقنوات التلفزيونية لشرح وضعية التزويد بالمياه والرد على انشغالات المواطنين.</li>
-          </ul>
+          <!-- المحور الرابع -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الرابع:</p>
+            <p style="margin: 2px 0; font-weight: 700;">فيما يخص المنشورات على صفحة الوحدة إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">ذكر عدد المنشورات على صفحة الوحدة خلال المدة المحددة : ${fb.length}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">العناوين :</p>
+            ${fbThemes.length === 0
+              ? '<p style="margin:2px 0; padding-right:16px;">لا شيء</p>'
+              : fbThemes.map((t) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(t)}</p>`).join('')}
+            <p style="margin: 6px 0 2px; font-weight: 800;">عدد المشتركين أو المتابعين للصفحة إلى غاية ${escapeHtml(endDateAr)} : ${Number(fbFollowers)} متابع</p>
+          </div>
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور الرابع: التواصل الرقمي عبر الصفحة الرسمية فيسبوك (Facebook)</h3>
-          <ul style="margin: 0; padding-right: 22px;">
-            <li>تم نشر <strong>${formatMonthBreakdown(fb)}</strong> منشوراً توعوياً وإعلامياً عبر الصفحة الرسمية للوحدة (<strong>${escapeHtml(adminConfig.unitNameFr)}</strong>).</li>
-            <li>بلغ عدد متابعي الصفحة الرسمية <strong>${Number(fbFollowers).toLocaleString('en-US')}</strong> متابعاً، مع تفاعل مستمر والرد الفوري على استفسارات الزبائن عبر الرسائل والتعليقات.</li>
-          </ul>
+          <!-- المحور الخامس -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الخامس :</p>
+            <p style="margin: 2px 0; font-weight: 700;">التقارير المصورة المنجزة REPORTAGES : ${pad2(yt.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد التقارير المصورة المنجزة إلى غاية ${escapeHtml(endDateAr)} من طرف خلية الاتصال : ${pad2(yt.length)} روبورتاج</p>
+            ${renderMonthlyLines(yt, (r) => `${escapeHtml(r.data?.reportage || '')}`)}
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور الخامس: الروبورتاجات المصورة (YouTube) ولقاءات المجتمع المدني</h3>
-          <ul style="margin: 0; padding-right: 22px;">
-            <li><strong>قناة يوتيوب (YouTube):</strong> إنتاج ونشر <strong>${formatMonthBreakdown(yt)}</strong> روبورتاجاً وتقريراً مصوراً يوثق أشغال الصيانة الكبرى والمشاريع القطاعية.</li>
-            <li><strong>لقاءات الجمعيات ولجان الأحياء:</strong> تنظيم <strong>${formatMonthBreakdown(assoc)}</strong> جلسة استماع وتنسيق مع ممثلي المجتمع المدني ولجان الأحياء عبر بلديات الولاية.</li>
-          </ul>
+            <p style="margin: 10px 0 4px; font-weight: 800;">عدد التقارير المنجزة من طرف القنوات التلفزيونية ${pad2(tvOnly.length)} إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 4px 0 2px; font-weight: 800;">العناوين :</p>
+            ${renderMonthlyLines(tvOnly, (r) => `تغطية ${escapeHtml(r.data?.chaine || '')} ${escapeHtml(r.data?.emission || '')}`)}
+          </div>
 
-          <h3 style="color: #0b6ea1; background: #e8f4fb; padding: 6px 12px; border-right: 4px solid #0b6ea1; margin: 14px 0 8px;">المحور السادس: حصيلة مركز الاستقبال الهاتفي CATO (${escapeHtml(adminConfig.greenPhone)})</h3>
-          <p style="margin: 4px 0 8px;">استقبل مركز الاستقبال الهاتفي <strong>CATO (${escapeHtml(adminConfig.greenPhone)})</strong> ما مجموعه <strong>${totalReg}</strong> شكوى ومكالمة هاتفية، تمت معالجة <strong>${totalTrt}</strong> شكوى منها بنسبة إنجاز بلغت <strong>${trtPct}%</strong>، موزعة حسب طبيعة الانشغال كما يلي:</p>
-          <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 14px;">
-            <thead>
-              <tr style="background: #108bca; color: #ffffff;">
-                <th style="border: 1px solid #000; padding: 6px; text-align: right;">طبيعة الشكوى / الانشغال</th>
-                <th style="border: 1px solid #000; padding: 6px; text-align: center;">العدد المسجل</th>
-                <th style="border: 1px solid #000; padding: 6px; text-align: center;">العدد المعالج</th>
-                <th style="border: 1px solid #000; padding: 6px; text-align: center;">نسبة المعالجة</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${catStats.map((c) => `
-                <tr>
-                  <td style="border: 1px solid #000; padding: 5px 8px; font-weight: bold;">${escapeHtml(c.label)}</td>
-                  <td style="border: 1px solid #000; padding: 5px; text-align: center;">${c.reg}</td>
-                  <td style="border: 1px solid #000; padding: 5px; text-align: center;">${c.trt}</td>
-                  <td style="border: 1px solid #000; padding: 5px; text-align: center;">${c.reg > 0 ? Math.round((c.trt / c.reg) * 100) : 0}%</td>
-                </tr>
-              `).join('')}
-              <tr style="background: #e6f4fb; font-weight: 800;">
-                <td style="border: 1px solid #000; padding: 6px 8px;">المجموع الإجمالي</td>
-                <td style="border: 1px solid #000; padding: 6px; text-align: center;">${totalReg}</td>
-                <td style="border: 1px solid #000; padding: 6px; text-align: center;">${totalTrt}</td>
-                <td style="border: 1px solid #000; padding: 6px; text-align: center;">${trtPct}%</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div style="margin-top: 28px; display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; padding: 0 20px;">
-            <span>رئيس خلية الاتصال و CATO</span>
-            <span>مدير الوحدة</span>
+          <!-- المحور السادس -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور السادس :</p>
+            <p style="margin: 2px 0; font-weight: 700;">مركز الاستقبال الهاتفي العملياتي إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">الانشغالات عن طريق الرقم الأخضر ${escapeHtml(adminConfig.greenPhone)} الخاص بمركز المكالمات الهاتفية فقط فهو كالتالي :</p>
+            <p style="margin: 4px 0; font-weight: 800;">عدد المكالمات الهاتفية المستلمة إلى غاية ${escapeHtml(endDateAr)} هو : ${totalCalls}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المكالمات التي تخص :</p>
+            <p style="margin: 2px 0; padding-right: 16px;">انقطاع المياه : ${catoManque > 0 ? catoManque : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">التسربات : ${catoFuite > 0 ? catoFuite : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">النوعية : ${catoQualite > 0 ? catoQualite : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">غياب الفاتورة : ${catoAbsFact > 0 ? catoAbsFact : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">شكاوى مختلفة : ${catoDiversTech > 0 ? catoDiversTech : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">برنامج التوزيع / متفرقات تجارية : ${catoDiversComm > 0 ? catoDiversComm : '/'}</p>
+            ${catoSurfact > 0 ? `<p style="margin: 2px 0; padding-right: 16px;">الفوترة الزائدة : ${catoSurfact}</p>` : ''}
+            ${catoIndex > 0 ? `<p style="margin: 2px 0; padding-right: 16px;">خطأ قراءة العداد : ${catoIndex}</p>` : ''}
+            <p style="margin: 6px 0; font-weight: 800;">عدد المكالمات والشكاوى المعالجة : ${totalProcessed}</p>
           </div>
         </div>
       `;
