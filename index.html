@@ -311,6 +311,10 @@
           <button type="button" onclick="copyWorkersReclamationsLink()" class="admin-only-el btn btn-sm bg-amber-500 hover:bg-amber-600 text-white" title="نسخ الرابط المخصص لعمال تسجيل الشكاوى فقط">
             <span>🔗 رابط العمال (الشكاوى)</span>
           </button>
+          <label class="admin-only-el btn btn-sm bg-teal-600 hover:bg-teal-700 text-white cursor-pointer" title="استيراد ملف Excel القديم بجميع صفحاته وتواريخه">
+            <span>📥 استيراد Excel القديم</span>
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importWorkbookXLSX(event)" />
+          </label>
           <button type="button" id="btnExcelLabHeader" onclick="openExcelLabView()" class="admin-only-el btn btn-success btn-sm">ورقة Excel الحرة</button>
           <button type="button" id="btnPresentationHeader" onclick="openPresentationView()" class="admin-only-el btn btn-sm bg-indigo-600 text-white">العرض التقديمي</button>
           <button type="button" onclick="gateLogoutUser()" class="btn btn-danger btn-sm">خروج</button>
@@ -2697,26 +2701,139 @@
       URL.revokeObjectURL(url);
     };
 
+    function normalizeImportedDate(rawVal) {
+      if (rawVal === null || rawVal === undefined || rawVal === '') return getTodayStr();
+      if (typeof rawVal === 'number' && rawVal > 20000 && rawVal < 80000) {
+        const utcDays = Math.floor(rawVal - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        if (!isNaN(d.getTime())) {
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        }
+      }
+      const s = String(rawVal).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dmy = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      return getTodayStr();
+    }
+
+    function matchSheetByExcelTabName(tabName) {
+      const clean = String(tabName || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+      const exact = getAllSheetsMeta().find((s) => s.excelName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '') === clean);
+      if (exact) return exact;
+      if (clean.includes('cato') && !clean.includes('trim')) return SHEETS_META.find((s) => s.id === 'bilan_cato');
+      if (clean.includes('radio') || clean.includes('tv')) return SHEETS_META.find((s) => s.id === 'radio_tv');
+      if (clean.includes('veille') || clean.includes('presse') && !clean.includes('comm')) return SHEETS_META.find((s) => s.id === 'veille_presse');
+      if (clean.includes('facebook') || clean.includes('fb')) return SHEETS_META.find((s) => s.id === 'facebook');
+      if (clean.includes('flach') || clean.includes('flash') || clean.includes('infeau')) return SHEETS_META.find((s) => s.id === 'flache_infeau');
+      if (clean.includes('comm')) return SHEETS_META.find((s) => s.id === 'comm_presse');
+      if (clean.includes('assoc')) return SHEETS_META.find((s) => s.id === 'associations');
+      if (clean.includes('youtube') || clean.includes('ytube')) return SHEETS_META.find((s) => s.id === 'youtube');
+      if (clean.includes('reclam') || clean.includes('شكاو')) return SHEETS_META.find((s) => s.id === 'registre_reclamations');
+      return null;
+    }
+
     window.importWorkbookXLSX = function (event) {
       const file = event.target.files?.[0];
       if (!file || typeof XLSX === 'undefined') return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        wb.SheetNames.forEach((name) => {
-          const sheet = getAllSheetsMeta().find((s) => s.excelName.toLowerCase() === name.toLowerCase());
-          if (!sheet || sheet.id === 'bilan_trimest') return;
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
-          const fields = getSheetFieldDefinitions(sheet.id);
-          rows.forEach((row) => {
-            const data = { date: getTodayStr() };
-            fields.forEach((f) => {
-              if (row[f.label] !== undefined) data[f.key] = row[f.label];
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
+          let totalImported = 0;
+          const matchedSheets = [];
+
+          wb.SheetNames.forEach((name) => {
+            const sheet = matchSheetByExcelTabName(name);
+            if (!sheet || sheet.id === 'bilan_trimest') return;
+
+            const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            if (!matrix || matrix.length < 2) return;
+
+            // Find the header row automatically (first row with >= 2 non-empty text cells)
+            let headerRowIdx = 0;
+            for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+              const nonEmpty = (matrix[i] || []).filter((c) => String(c || '').trim() !== '');
+              if (nonEmpty.length >= 2) { headerRowIdx = i; break; }
+            }
+
+            const rawHeaders = (matrix[headerRowIdx] || []).map((h) => String(h || '').trim());
+            const fields = getSheetFieldDefinitions(sheet.id);
+
+            // Map each Excel column index to a field key
+            const colToField = rawHeaders.map((h) => {
+              const hl = h.toLowerCase().replace(/\s+/g, ' ').trim();
+              if (!hl || hl === '#' || hl === 'n°') return null;
+              const direct = fields.find((f) => {
+                const fl1 = f.label.toLowerCase();
+                const fl2 = (f.labelFr || '').toLowerCase();
+                const customLbl = getColDisplayLabel(sheet.id, f.key, f.label).toLowerCase();
+                return hl === fl1 || hl === fl2 || hl === customLbl || fl1.includes(hl) || hl.includes(fl1);
+              });
+              if (direct) return direct.key;
+              if (hl.includes('date') || hl.includes('تاريخ')) return 'date';
+              if (hl.includes('obs') || hl.includes('ملاحظ')) return 'observation';
+              if (hl.includes('thème') || hl.includes('theme') || hl.includes('موضوع')) return sheet.id === 'flache_infeau' || sheet.id === 'comm_presse' ? 'theme' : 'type_pub';
+              if (hl.includes('intitul') && sheet.id === 'flache_infeau') return 'intitule';
+              if (hl.includes('num') && sheet.id === 'flache_infeau') return 'numero';
+              if (hl.includes('unit') && sheet.id === 'flache_infeau') return 'unite';
+              if (hl.includes('titre')) return 'titre_page';
+              if (hl.includes('organ')) return 'organisme';
+              if (hl.includes('tonal')) return 'tonalite';
+              if (hl.includes('chaine') || hl.includes('chaîne')) return 'chaine';
+              if (hl.includes('emission') || hl.includes('émission')) return 'emission';
+              if (hl.includes('passage')) return 'passages';
+              if (hl.includes('temps')) return 'temps';
+              if (hl.includes('folow') || hl.includes('follow')) return 'followers';
+              if (hl.includes('type') && sheet.id === 'facebook') return 'type_pub';
+              if (hl.includes('réact') || hl.includes('react')) return 'reactivite';
+              if (hl.includes('répon') || hl.includes('repon')) return 'reponses';
+              if (hl.includes('canal')) return 'canal';
+              if (hl.includes('assoc')) return 'association';
+              if (hl.includes('objet')) return 'objet';
+              if (hl.includes('reportage')) return 'reportage';
+              return null;
             });
-            saveRecordToStore({ id: `imp_${Date.now()}_${Math.random()}`, sheetId: sheet.id, data });
+
+            let sheetCount = 0;
+            for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+              const rowCells = matrix[r] || [];
+              const rowText = rowCells.map((c) => String(c || '').trim()).join(' ');
+              if (!rowText || /^total\b/i.test(rowText.trim())) continue;
+
+              const data = {};
+              let hasMeaningfulValue = false;
+              colToField.forEach((fKey, cIdx) => {
+                if (!fKey) return;
+                const cellVal = rowCells[cIdx];
+                if (cellVal === undefined || cellVal === null || String(cellVal).trim() === '') return;
+                if (fKey === 'date' || fKey === 'date_traitement') {
+                  data[fKey] = normalizeImportedDate(cellVal);
+                } else {
+                  const fieldDef = fields.find((f) => f.key === fKey);
+                  data[fKey] = fieldDef?.type === 'number' ? Number(cellVal || 0) : String(cellVal).trim();
+                  if (fKey !== 'unite' && fKey !== 'source') hasMeaningfulValue = true;
+                }
+              });
+
+              if (!hasMeaningfulValue) continue;
+              if (!data.date) data.date = getTodayStr();
+              saveRecordToStore({ id: `imp_${Date.now()}_${sheet.id}_${r}_${Math.random().toString(36).slice(2, 5)}`, sheetId: sheet.id, data });
+              totalImported++;
+              sheetCount++;
+            }
+            if (sheetCount > 0) matchedSheets.push(`${sheet.excelName} (${sheetCount})`);
           });
-        });
-        showToast('تم استيراد بيانات ملف Excel بنجاح!', 'success');
+
+          event.target.value = '';
+          if (totalImported > 0) {
+            showToast(`تم استيراد ${totalImported} سجل بنجاح في: ${matchedSheets.join(' ، ')}`, 'success');
+          } else {
+            showToast('لم يتم العثور على صفوف مطابقة في ملف Excel. تأكد من أسماء الأوراق والأعمدة.', 'warning');
+          }
+        } catch (err) {
+          showToast(`تعذر قراءة ملف Excel: ${err?.message || err}`, 'error');
+        }
       };
       reader.readAsArrayBuffer(file);
     };
@@ -2873,15 +2990,6 @@
       });
       closeCrossInsertModal();
       showToast(`تم إدراج وربط ${insertedCount} سطر بجميع حقوله بنجاح!`, 'success');
-    };
-    window.toggleSelectAllCrossRows = function (st) { document.querySelectorAll('.cross-row-chk').forEach((c) => (c.checked = st)); };
-    window.executeCrossInsertBatch = function () {
-      document.querySelectorAll('.cross-row-chk:checked').forEach((c) => {
-        const src = records.find((r) => r.id === c.value);
-        if (src) saveRecordToStore({ id: `cr_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data: { ...src.data } });
-      });
-      closeCrossInsertModal();
-      showToast('تم إدراج السطور بنجاح!', 'success');
     };
 
     window.openPresentationView = function () {
