@@ -2403,7 +2403,7 @@
         }
         document.getElementById('monthlyInlineExcelTable').innerHTML = `
           <thead><tr class="bg-[#108bca] text-white"><th>#</th>${catoCols.map((c) => `<th class="p-2 whitespace-nowrap">${escapeHtml(c.label)}</th>`).join('')}</tr></thead>
-          <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${catoCols.map((c, idx) => `<td><input type="${c.key === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[idx] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${idx}]=this.value" class="w-full min-w-[75px] px-1.5 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
+          <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${catoCols.map((c, idx) => `<td><input type="text" data-r="${r}" data-c="${idx}" value="${escapeHtml(row.cells[idx] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${idx}]=this.value" class="w-full min-w-[75px] px-1.5 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
         `;
         return;
       }
@@ -2414,28 +2414,21 @@
       while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
       document.getElementById('monthlyInlineExcelTable').innerHTML = `
         <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
-        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="${f.type === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" onpaste="handleInlineMonthGridPaste(event, ${r}, ${c})" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" data-r="${r}" data-c="${c}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
       `;
     };
 
-    window.handleInlineMonthGridPaste = function (event, startRow, startCol) {
-      const text = event.clipboardData?.getData('text/plain');
-      if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
-      event.preventDefault();
-
-      const pastedLines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-      if (pastedLines.length && pastedLines[pastedLines.length - 1] === '') pastedLines.pop();
-      const pastedGrid = pastedLines.map((line) => line.split('\t'));
-      if (pastedGrid.length === 0) return;
-
+    function distributePastedMatrixIntoInlineMonth(text, startRow, startCol) {
+      const rows = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0).map((l) => l.split('\t'));
+      if (rows.length === 0) return;
       const isCato = activeSheetId === 'bilan_cato';
       const fields = isCato ? [] : getSheetFieldDefinitions(activeSheetId);
       const colCount = isCato ? 18 : fields.length;
       const anchor = getActiveMonthAnchorDate();
 
-      pastedGrid.forEach((cols, rOffset) => {
-        const targetRow = startRow + rOffset;
-        while (inlineMonthMatrix.length <= targetRow) {
+      rows.forEach((cols, rOff) => {
+        const tr = startRow + rOff;
+        while (inlineMonthMatrix.length <= tr) {
           inlineMonthMatrix.push({
             id: null,
             cells: isCato
@@ -2443,23 +2436,53 @@
               : fields.map((f) => (f.key === 'date' ? anchor : ''))
           });
         }
-        cols.forEach((rawVal, cOffset) => {
-          const targetCol = startCol + cOffset;
-          if (targetCol >= colCount) return;
-          let cleanVal = String(rawVal || '').trim();
-          const isDateCol = isCato ? (targetCol === 0) : (fields[targetCol]?.key === 'date' || fields[targetCol]?.type === 'date');
+        const skipFirstNum = (cols.length > colCount && /^\d+$/.test(cols[0].trim())) ? 1 : 0;
+        for (let cOff = 0; cOff < cols.length - skipFirstNum; cOff++) {
+          const tc = startCol + cOff;
+          if (tc >= colCount) break;
+          let val = (cols[cOff + skipFirstNum] || '').trim();
+          const isDateCol = isCato ? (tc === 0) : (fields[tc]?.key === 'date' || fields[tc]?.type === 'date');
           if (isDateCol) {
-            const normD = normalizeExcelDateCell(cleanVal);
-            if (normD) cleanVal = normD;
+            const dNorm = normalizeExcelDateCell(val);
+            if (dNorm) val = dNorm;
           }
-          inlineMonthMatrix[targetRow].cells[targetCol] = cleanVal;
-        });
+          inlineMonthMatrix[tr].cells[tc] = val;
+        }
       });
 
       isMonthlyInlineExcelActive = false;
       toggleMonthlyInlineExcelMode();
-      showToast(`تم لصق وتوزيع ${pastedGrid.length} صف عبر جميع الأعمدة بنجاح!`, 'success');
-    };
+      showToast(`تم لصق ${rows.length} صف في أماكنها الصحيحة!`, 'success');
+    }
+
+    document.addEventListener('paste', (e) => {
+      const inp = e.target;
+      if (!inp || inp.tagName !== 'INPUT') return;
+      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      if (!text.includes('\t') && !text.includes('\n')) return;
+
+      if (inp.closest('#monthlyInlineExcelTable')) {
+        e.preventDefault();
+        const r = Number(inp.getAttribute('data-r') || 0);
+        const c = Number(inp.getAttribute('data-c') || 0);
+        distributePastedMatrixIntoInlineMonth(text, r, c);
+      } else if (inp.closest('#excelLabTable')) {
+        e.preventDefault();
+        const r = Number(inp.getAttribute('data-r') || 0);
+        const c = Number(inp.getAttribute('data-c') || 0);
+        const rows = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0).map((l) => l.split('\t'));
+        const maxCols = Math.max(excelLabMatrix[0]?.length || 6, c + Math.max(...rows.map((x) => x.length)));
+        excelLabMatrix.forEach((row) => { while (row.length < maxCols) row.push(''); });
+        rows.forEach((cols, rOff) => {
+          const tr = r + rOff;
+          while (excelLabMatrix.length <= tr) excelLabMatrix.push(Array(maxCols).fill(''));
+          cols.forEach((val, cOff) => { excelLabMatrix[tr][c + cOff] = val.trim(); });
+        });
+        renderExcelLabGrid();
+        showToast(`تم لصق ${rows.length} صف بنجاح!`, 'success');
+      }
+    });
+
     window.saveGlobalPlatformSettings = function () {
       const getVal = (id) => document.getElementById(id)?.value.trim() || '';
       adminConfig.orgNameAr = getVal('ctrlOrgNameAr') || adminConfig.orgNameAr;
@@ -3071,7 +3094,7 @@
       renderExcelLabGrid();
     };
     function renderExcelLabGrid() {
-      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" onpaste="handleExcelLabPaste(event, ${r}, ${c})" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
+      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" data-r="${r}" data-c="${c}" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
     }
     window.handleExcelLabPaste = function (event, startRow, startCol) {
       const text = event.clipboardData?.getData('text/plain');
