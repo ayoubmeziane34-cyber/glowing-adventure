@@ -2303,6 +2303,7 @@
         </table>
       `;
     }
+
     function renderGenericOfficialTable(container, sheet) {
       const list = filterByDateAndKeyword(sheet.id, true);
       const fields = getSheetFieldDefinitions(sheet.id);
@@ -3077,9 +3078,10 @@
       document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" data-r="${r}" data-c="${c}" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" onpaste="handleExcelLabPaste(event, ${r}, ${c})" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
     }
     window.handleExcelLabPaste = function (event, startRow, startCol) {
-      const text = event.clipboardData?.getData('text/plain');
+      const text = (event.clipboardData || window.clipboardData)?.getData('text/plain') || (event.clipboardData || window.clipboardData)?.getData('text') || '';
       if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
       event.preventDefault();
+      event.stopPropagation();
       const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
       if (lines.length && lines[lines.length - 1] === '') lines.pop();
       const grid = lines.map((l) => l.split('\t'));
