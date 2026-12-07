@@ -2367,6 +2367,7 @@
       isMonthlyInlineExcelActive = !isMonthlyInlineExcelActive;
       const box = document.getElementById('monthlyInlineExcelBox');
       const tblWrap = document.getElementById('officialTableContainer');
+      const titleEl = document.getElementById('monthlyExcelTitle');
       if (!isMonthlyInlineExcelActive) {
         box?.classList.add('hidden');
         tblWrap?.classList.remove('hidden');
@@ -2375,14 +2376,45 @@
       }
       tblWrap?.classList.add('hidden');
       box?.classList.remove('hidden');
+      const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      const anchor = getActiveMonthAnchorDate();
+      const ym = anchor.slice(0, 7);
+      if (titleEl) {
+        titleEl.textContent = `${sheet?.excelName || ''} — إدخال مباشر لشهر (${ym})`;
+      }
+
+      if (activeSheetId === 'bilan_cato') {
+        const catoCols = [
+          { key: 'date', label: 'Date' },
+          { key: 'reg_fuite', label: 'Fuite (Enr)' }, { key: 'trt_fuite', label: 'Fuite (Trt)' },
+          { key: 'reg_manque', label: 'Manque (Enr)' }, { key: 'trt_manque', label: 'Manque (Trt)' },
+          { key: 'reg_qualite', label: 'Qualité (Enr)' }, { key: 'trt_qualite', label: 'Qualité (Trt)' },
+          { key: 'reg_divers_tech', label: 'Div.Tech (Enr)' }, { key: 'trt_divers_tech', label: 'Div.Tech (Trt)' },
+          { key: 'reg_surfact', label: 'Surfact (Enr)' }, { key: 'trt_surfact', label: 'Surfact (Trt)' },
+          { key: 'reg_index', label: 'Index (Enr)' }, { key: 'trt_index', label: 'Index (Trt)' },
+          { key: 'reg_abs_fact', label: 'Abs.Fact (Enr)' }, { key: 'trt_abs_fact', label: 'Abs.Fact (Trt)' },
+          { key: 'reg_divers_comm', label: 'Div.Comm (Enr)' }, { key: 'trt_divers_comm', label: 'Div.Comm (Trt)' },
+          { key: 'observation', label: 'Observation' }
+        ];
+        const list = filterByDateAndKeyword('bilan_cato', false);
+        inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: catoCols.map((c) => String(r.data?.[c.key] ?? '')) }));
+        while (inlineMonthMatrix.length < 4) {
+          inlineMonthMatrix.push({ id: null, cells: catoCols.map((c) => (c.key === 'date' ? anchor : (c.key === 'observation' ? '' : '0'))) });
+        }
+        document.getElementById('monthlyInlineExcelTable').innerHTML = `
+          <thead><tr class="bg-[#108bca] text-white"><th>#</th>${catoCols.map((c) => `<th class="p-2 whitespace-nowrap">${escapeHtml(c.label)}</th>`).join('')}</tr></thead>
+          <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${catoCols.map((c, idx) => `<td><input type="${c.key === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[idx] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${idx}]=this.value" class="w-full min-w-[75px] px-1.5 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
+        `;
+        return;
+      }
+
       const fields = getSheetFieldDefinitions(activeSheetId);
       const list = filterByDateAndKeyword(activeSheetId, false);
-      const anchor = getActiveMonthAnchorDate();
       inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: fields.map((f) => String(r.data?.[f.key] ?? '')) }));
       while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
       document.getElementById('monthlyInlineExcelTable').innerHTML = `
-        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
-        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>
+        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="${f.type === 'date' ? 'date' : 'text'}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
       `;
     };
     window.saveGlobalPlatformSettings = function () {
@@ -2927,15 +2959,40 @@
 
     window.addInlineMonthExcelRow = function () {
       if (!activeSheetId) return;
-      const fields = getSheetFieldDefinitions(activeSheetId);
       const anchor = getActiveMonthAnchorDate();
-      inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      if (activeSheetId === 'bilan_cato') {
+        inlineMonthMatrix.push({ id: null, cells: [anchor, '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', ''] });
+      } else {
+        const fields = getSheetFieldDefinitions(activeSheetId);
+        inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      }
       isMonthlyInlineExcelActive = false;
       toggleMonthlyInlineExcelMode();
     };
 
     window.saveInlineMonthExcelRows = function () {
       if (!activeSheetId) return;
+      if (activeSheetId === 'bilan_cato') {
+        const keys = [
+          'date', 'reg_fuite', 'trt_fuite', 'reg_manque', 'trt_manque',
+          'reg_qualite', 'trt_qualite', 'reg_divers_tech', 'trt_divers_tech',
+          'reg_surfact', 'trt_surfact', 'reg_index', 'trt_index',
+          'reg_abs_fact', 'trt_abs_fact', 'reg_divers_comm', 'trt_divers_comm', 'observation'
+        ];
+        inlineMonthMatrix.forEach((row) => {
+          const sumNums = row.cells.slice(1, 17).reduce((s, v) => s + Number(v || 0), 0);
+          if (sumNums === 0 && !String(row.cells[17] || '').trim()) return;
+          const data = {};
+          keys.forEach((k, i) => {
+            data[k] = (k === 'date' || k === 'observation') ? String(row.cells[i] || '').trim() : Number(row.cells[i] || 0);
+          });
+          saveRecordToStore({ id: row.id || `mcato_${Date.now()}_${Math.random()}`, sheetId: 'bilan_cato', data, updatedAt: Date.now() });
+        });
+        toggleMonthlyInlineExcelMode();
+        showToast('تم حفظ بيانات CATO للشهر بنجاح!', 'success');
+        return;
+      }
+
       const fields = getSheetFieldDefinitions(activeSheetId);
       inlineMonthMatrix.forEach((row) => {
         const hasContent = row.cells.some((c, i) => fields[i]?.key !== 'date' && String(c || '').trim() !== '');
@@ -2944,7 +3001,7 @@
         fields.forEach((f, i) => {
           data[f.key] = f.type === 'number' ? Number(row.cells[i] || 0) : String(row.cells[i] || '').trim();
         });
-        saveRecordToStore({ id: row.id || `m_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data });
+        saveRecordToStore({ id: row.id || `m_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data, updatedAt: Date.now() });
       });
       toggleMonthlyInlineExcelMode();
       showToast('تم حفظ بيانات الشهر بنجاح!', 'success');
