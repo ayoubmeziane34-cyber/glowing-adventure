@@ -3212,6 +3212,175 @@
     window.toggleSidebar = function () { document.getElementById('sidebar')?.classList.toggle('open'); document.getElementById('sidebarOverlay')?.classList.toggle('hidden'); };
     window.closeSidebar = function () { document.getElementById('sidebar')?.classList.remove('open'); document.getElementById('sidebarOverlay')?.classList.add('hidden'); };
 
+    // ==================== CROSS-SHEET INSERT & PASTE EXCEL MODALS ====================
+    window.openCrossInsertModal = function () {
+      if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
+      const modal = document.getElementById('crossInsertModal');
+      const sel = document.getElementById('crossSourceSheetSelect');
+      if (!modal || !sel) return;
+
+      const sourceSheets = getAllSheetsMeta().filter((s) => s.id !== activeSheetId && s.id !== 'bilan_trimest' && s.id !== 'bilan_cato');
+      sel.innerHTML = sourceSheets.map((s) => {
+        const cnt = records.filter((r) => r.sheetId === s.id).length;
+        return `<option value="${s.id}" ${s.id === 'facebook' && activeSheetId === 'flache_infeau' ? 'selected' : ''}>${escapeHtml(s.excelName)} (${cnt} سجل)</option>`;
+      }).join('');
+
+      modal.classList.remove('hidden');
+      renderCrossSourceList();
+    };
+
+    window.closeCrossInsertModal = function () {
+      document.getElementById('crossInsertModal')?.classList.add('hidden');
+    };
+
+    function extractRecordSummaryTitle(rec) {
+      const d = rec.data || {};
+      return d.theme || d.type_pub || d.titre_page || d.emission || d.reportage || d.objet || d.intitule || d.observation || Object.values(d).filter((v) => typeof v === 'string' && v.length > 3 && !/^\d{4}-\d{2}-\d{2}$/.test(v))[0] || 'سجل بدون عنوان';
+    }
+
+    window.renderCrossSourceList = function () {
+      const srcId = document.getElementById('crossSourceSheetSelect')?.value;
+      const box = document.getElementById('crossSourceListContainer');
+      const badge = document.getElementById('crossFilteredCountBadge');
+      if (!srcId || !box) return;
+
+      const list = filterByDateAndKeyword(srcId, false);
+      if (badge) badge.textContent = `${list.length} سجل متاح للإدراج`;
+
+      if (list.length === 0) {
+        box.innerHTML = '<div class="p-6 text-center text-xs font-bold text-slate-500">لا توجد سجلات في هذه الصفحة ضمن الفترة المحددة.</div>';
+        return;
+      }
+
+      box.innerHTML = list.map((r) => `
+        <label class="flex items-center gap-3 p-3 hover:bg-sky-50 cursor-pointer text-xs">
+          <input type="checkbox" class="cross-row-checkbox w-4 h-4 rounded accent-[#108bca]" value="${r.id}" checked />
+          <span class="font-mono font-bold text-slate-500 shrink-0" dir="ltr">${escapeHtml(r.data?.date || '')}</span>
+          <span class="font-extrabold text-slate-800 flex-1" dir="auto">${escapeHtml(extractRecordSummaryTitle(r))}</span>
+        </label>
+      `).join('');
+    };
+
+    window.toggleSelectAllCrossRows = function (checked) {
+      document.querySelectorAll('.cross-row-checkbox').forEach((cb) => { cb.checked = checked; });
+    };
+
+    window.executeCrossInsertBatch = function () {
+      if (!activeSheetId) return;
+      const selectedIds = Array.from(document.querySelectorAll('.cross-row-checkbox:checked')).map((cb) => cb.value);
+      if (selectedIds.length === 0) {
+        showToast('يرجى تحديد سجل واحد على الأقل للإدراج.', 'warning');
+        return;
+      }
+
+      const targetFields = getSheetFieldDefinitions(activeSheetId);
+      let inserted = 0;
+
+      selectedIds.forEach((id) => {
+        const srcRec = records.find((r) => r.id === id);
+        if (!srcRec) return;
+        const sd = srcRec.data || {};
+        const mainTitle = extractRecordSummaryTitle(srcRec);
+        const dateVal = sd.date || getTodayStr();
+        const yr = dateVal.slice(0, 4) || getTodayStr().slice(0, 4);
+        const newData = {};
+
+        targetFields.forEach((f) => {
+          if (sd[f.key] !== undefined && sd[f.key] !== '') {
+            newData[f.key] = sd[f.key];
+          } else {
+            newData[f.key] = f.defaultVal ?? '';
+          }
+        });
+
+        newData.date = dateVal;
+        if (activeSheetId === 'flache_infeau') {
+          const nextNum = String(getNextAnnualFlashNumber(yr) + inserted).padStart(2, '0');
+          newData.unite = adminConfig.unitNameFr || 'ADE BORDJ BOU ARRERIDJ';
+          newData.intitule = `Flash InF'Eau N° ${nextNum}/${yr}`;
+          newData.theme = mainTitle;
+          newData.numero = `N° ${nextNum}/${yr}`;
+          newData.observation = sd.observation || '';
+        } else if (activeSheetId === 'facebook') {
+          newData.type_pub = mainTitle;
+          newData.followers = Number(adminConfig.fbTotalFollowers || 16631);
+        } else if (activeSheetId === 'comm_presse') {
+          newData.theme = mainTitle;
+          newData.canal = newData.canal || 'Page Facebook / Presse';
+        } else if (activeSheetId === 'youtube') {
+          newData.reportage = mainTitle;
+        } else if (activeSheetId === 'associations') {
+          newData.objet = mainTitle;
+        } else if (activeSheetId === 'veille_presse') {
+          newData.titre_page = mainTitle;
+        } else if (activeSheetId === 'radio_tv') {
+          newData.emission = mainTitle;
+        }
+
+        saveRecordToStore({
+          id: `cross_${Date.now()}_${inserted}_${Math.random().toString(36).slice(2, 5)}`,
+          sheetId: activeSheetId,
+          data: newData,
+          updatedAt: Date.now()
+        });
+        inserted++;
+      });
+
+      closeCrossInsertModal();
+      showToast(`تم إدراج (${inserted}) سجل بنجاح مع نقل العناوين والبيانات تلقائياً!`, 'success');
+    };
+
+    window.openPasteExcelModal = function () {
+      if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
+      parsedPasteRowsCache = [];
+      document.getElementById('pasteExcelTextarea').value = '';
+      document.getElementById('pastePreviewContainer').innerHTML = '<p class="text-slate-400 text-center py-6">انسخ الصفوف من Excel ثم الصقها في المربع أعلاه...</p>';
+      document.getElementById('pastePreviewSummary').textContent = '0 صف جاهز';
+      document.getElementById('pasteExcelModal')?.classList.remove('hidden');
+    };
+
+    window.closePasteExcelModal = function () {
+      document.getElementById('pasteExcelModal')?.classList.add('hidden');
+    };
+
+    window.previewPastedExcelRows = function () {
+      const raw = document.getElementById('pasteExcelTextarea')?.value || '';
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      parsedPasteRowsCache = lines.map((line) => {
+        const cols = line.split('\t');
+        const obj = {};
+        fields.forEach((f, idx) => {
+          const val = (cols[idx] ?? '').trim();
+          obj[f.key] = f.key === 'date' ? normalizeImportedDate(val) : (f.type === 'number' ? Number(val || 0) : val);
+        });
+        if (!obj.date) obj.date = getTodayStr();
+        return obj;
+      });
+      document.getElementById('pastePreviewSummary').textContent = `${parsedPasteRowsCache.length} صف جاهز`;
+      document.getElementById('pastePreviewContainer').innerHTML = parsedPasteRowsCache.length === 0 ? '' : `
+        <table class="excel-grid text-xs">
+          <thead><tr class="bg-[#108bca] text-white">${fields.map((f) => `<th class="p-1.5">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+          <tbody>${parsedPasteRowsCache.map((r) => `<tr>${fields.map((f) => `<td class="p-1.5">${escapeHtml(String(r[f.key] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+      `;
+    };
+
+    window.commitPastedExcelRows = function () {
+      if (!activeSheetId || parsedPasteRowsCache.length === 0) return;
+      parsedPasteRowsCache.forEach((data, idx) => {
+        saveRecordToStore({
+          id: `paste_${Date.now()}_${idx}`,
+          sheetId: activeSheetId,
+          data,
+          updatedAt: Date.now()
+        });
+      });
+      const count = parsedPasteRowsCache.length;
+      closePasteExcelModal();
+      showToast(`تم لصق وحفظ (${count}) صف بنجاح!`, 'success');
+    };
+
     // ==================== ADMIN CONTROL ROOM & MODEL DESIGNER ====================
     window.openControlRoom = function () {
       const modal = document.getElementById('controlRoomModal');
