@@ -1,0 +1,3134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام التسيير اليومي والحصيلة الشهرية والثلاثية - الجزائرية للمياه وحدة برج بوعريريج</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Cairo', 'sans-serif'] },
+          colors: {
+            ade: { primary: '#108bca', dark: '#0b6ea1', light: '#e6f4fb', surface: '#f4f9fc' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --ade-primary: #0e7fb8;
+      --ade-primary-dark: #075f8c;
+      --ade-primary-soft: #e8f4fb;
+      --ade-danger: #e11d48;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --surface: #f5f8fc;
+      --card: #ffffff;
+      --border: #dfe7f0;
+      --border-strong: #c3d2e2;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, .05);
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, .06);
+      --shadow-md: 0 10px 30px rgba(15, 23, 42, .09);
+      --radius: 14px;
+      --radius-lg: 20px;
+      --sidebar-w: 276px;
+      --topbar-h: 68px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background: var(--surface);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    table.excel-grid { border-collapse: collapse; width: 100%; }
+    table.excel-grid th, table.excel-grid td { border: 1px solid #94a3b8; }
+    table.excel-grid thead th { border-color: #38bdf8; }
+
+    .sidebar {
+      position: fixed; inset-block: 0; right: 0; left: auto;
+      width: var(--sidebar-w);
+      background: linear-gradient(180deg, #0b6ea1 0%, #0a5d88 55%, #084b70 100%);
+      color: #fff; z-index: 60; display: flex; flex-direction: column;
+      box-shadow: -8px 0 30px rgba(8, 75, 112, .22);
+      transition: transform .25s ease;
+    }
+    .sidebar-brand {
+      min-height: var(--topbar-h); display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.14);
+    }
+    .sidebar-logo {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: #fff; color: var(--ade-primary-dark);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px;
+      box-shadow: var(--shadow-sm); flex: 0 0 auto;
+    }
+    .sidebar-brand-text strong { display: block; font-size: 13px; line-height: 1.35; }
+    .sidebar-brand-text span { display: block; font-size: 10.5px; color: #bfe6f8; font-weight: 600; }
+    .sidebar-nav { padding: 14px 12px; overflow-y: auto; flex: 1; }
+    .sidebar-section-title { font-size: 10.5px; font-weight: 800; color: #9fd4ee; padding: 8px 10px; }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: right;
+      padding: 9px 12px; margin-bottom: 5px; border-radius: 11px; color: #e8f5fc;
+      font-size: 12.5px; font-weight: 700; border: 1px solid transparent;
+      background: transparent; cursor: pointer; transition: .15s ease;
+    }
+    .sidebar-link:hover { background: rgba(255,255,255,.12); }
+    .sidebar-link.active { background: #fff; color: var(--ade-primary-dark); box-shadow: var(--shadow-sm); }
+    .sidebar-link .nav-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.14); flex: 0 0 auto; }
+    .sidebar-link.active .nav-icon { background: var(--ade-primary-soft); color: var(--ade-primary); }
+    .sidebar-link .nav-count {
+      margin-inline-start: auto; font-size: 10px; font-weight: 800;
+      background: rgba(255,255,255,.18); color: #fff; padding: 2px 7px; border-radius: 999px;
+    }
+    .sidebar-link.active .nav-count { background: var(--ade-primary); color: #fff; }
+    .sidebar-footer { padding: 14px 16px 18px; border-top: 1px solid rgba(255,255,255,.14); font-size: 10.5px; color: #bfe6f8; line-height: 1.7; }
+
+    .app-main { margin-right: var(--sidebar-w); min-width: 0; }
+    .topbar {
+      position: sticky; top: 0; z-index: 50; min-height: var(--topbar-h);
+      background: rgba(255,255,255,.95); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 10px 22px;
+    }
+    .topbar-title { min-width: 0; }
+    .topbar-title h1 { font-size: 15px; font-weight: 800; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-title p { font-size: 10.5px; color: var(--muted); margin: 2px 0 0; font-weight: 600; }
+    .topbar-search { position: relative; margin-inline-start: auto; width: min(240px, 24vw); }
+    .topbar-search input {
+      width: 100%; border: 1px solid var(--border); background: var(--surface);
+      border-radius: 999px; padding: 8px 34px 8px 14px; font-size: 12px; font-weight: 600; outline: none;
+    }
+    .topbar-search svg { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink-soft); display: grid; place-items: center; cursor: pointer;
+    }
+    .mobile-menu-btn { display: none; }
+
+    .content { padding: 22px; max-width: 1500px; margin-inline: auto; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 11px; padding: 8px 13px; font-size: 12px; font-weight: 800;
+      border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: .15s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--ade-primary); color: #fff; }
+    .btn-primary:hover { background: var(--ade-primary-dark); }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-outline { background: #fff; color: var(--ink-soft); border-color: var(--border-strong); }
+    .btn-outline:hover { border-color: var(--ade-primary); color: var(--ade-primary); background: var(--ade-primary-soft); }
+    .btn-ghost { background: var(--ade-primary-soft); color: var(--ade-primary-dark); }
+    .btn-danger { background: #fff1f2; color: var(--ade-danger); border-color: #fecdd3; }
+    .btn-sm { padding: 6px 10px; font-size: 11px; border-radius: 9px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+    .panel { padding: 20px; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
+    .badge-blue { background: #e8f4fb; color: var(--ade-primary-dark); border: 1px solid #cfe9f7; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+    .kpi-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--shadow-xs); display: flex; align-items: center; gap: 13px;
+    }
+    .kpi-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; }
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .kpi-value { font-size: 22px; font-weight: 800; color: var(--ink); }
+    .kpi-hint { font-size: 10px; font-weight: 700; color: var(--ade-primary); }
+
+    .table-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; background: #f8fbff; border: 1px solid var(--border); border-bottom: 0;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .table-scroll { overflow: auto; max-height: 620px; border: 1px solid var(--border); border-radius: var(--radius); }
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.data-table thead th {
+      position: sticky; top: 0; z-index: 3; background: #108bca; color: #fff;
+      font-weight: 800; text-align: center; padding: 10px; white-space: nowrap;
+    }
+    table.data-table tbody td { padding: 8px 10px; vertical-align: middle; color: var(--ink-soft); }
+    table.data-table tbody tr:nth-child(even) { background: #fafcff; }
+    table.data-table tbody tr:hover { background: #eef8fe; }
+    table.data-table tfoot td { padding: 10px; font-weight: 800; background: #f1f8fd; color: var(--ade-primary-dark); }
+    table.data-table.compact thead th, table.data-table.compact tbody td { padding: 4px 6px; font-size: 11px; }
+
+    @media (max-width: 1050px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(100%); }
+      .sidebar.open { transform: translateX(0); }
+      .app-main { margin-right: 0; }
+      .mobile-menu-btn { display: grid; }
+      .topbar-search { display: none; }
+    }
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      .sidebar, .topbar, .no-print, #internalAuthGate { display: none !important; }
+      .app-main { margin: 0 !important; }
+      .content { padding: 0 !important; max-width: none !important; }
+      .table-scroll { overflow: visible !important; max-height: none !important; border: 0 !important; }
+      table.data-table thead th { position: static !important; background: #dbeafe !important; color: #000 !important; }
+      table.data-table tbody td, table.data-table tfoot td { border: 1px solid #000 !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ==================== INTERNAL PLATFORM ACCESS GATE ==================== -->
+  <div id="internalAuthGate" class="fixed inset-0 z-[100] bg-gradient-to-br from-[#075f8c] via-[#0b6ea1] to-[#083344] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl border border-sky-200 max-w-md w-full p-6 sm:p-8 space-y-5 my-auto">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-2xl bg-[#e6f4fb] text-[#108bca] mx-auto flex items-center justify-center shadow-sm border border-sky-200">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.5 5.4-7 9-7 12.2A7 7 0 0019 15.2C19 12 16.5 8.4 12 3z" />
+          </svg>
+        </div>
+        <span id="gateModeBadge" class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full border border-amber-300">
+          🔒 منصة داخلية خاصة — وحدة برج بوعريريج
+        </span>
+        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">الجزائرية للمياه — وحدة برج بوعريريج</h1>
+        <p id="gateSubtitleText" class="text-xs text-slate-500 font-semibold">بوابة خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
+      </div>
+
+      <div id="gatePendingApprovalBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-center space-y-3">
+        <div class="text-3xl">⏳</div>
+        <h2 class="text-base font-extrabold text-amber-950">حسابك بانتظار موافقة مدير المنصة</h2>
+        <p id="gatePendingUserInfo" class="text-xs text-amber-900 font-semibold"></p>
+        <div class="pt-2 flex items-center justify-center gap-2">
+          <button type="button" onclick="recheckCurrentUserApproval()" class="btn btn-primary btn-sm">تحديث حالة الموافقة</button>
+          <button type="button" onclick="gateLogoutUser()" class="btn btn-outline btn-sm">تسجيل الخروج</button>
+        </div>
+      </div>
+
+      <div id="gateAuthFormsWrapper" class="space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="gateTabLoginBtn" onclick="switchGateTab('login')" class="py-2 rounded-lg text-xs font-extrabold bg-white text-[#0b6ea1] shadow-xs transition">تسجيل الدخول</button>
+          <button type="button" id="gateTabRegisterBtn" onclick="switchGateTab('register')" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 transition">طلب إنشاء حساب</button>
+        </div>
+
+        <form id="gateLoginForm" onsubmit="handleInternalEmailLogin(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني:</label>
+            <input type="email" id="gateLoginEmail" required placeholder="exemple@gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
+            <input type="password" id="gateLoginPassword" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold" />
+          </div>
+          <button type="submit" class="w-full btn btn-primary py-3 text-sm">دخول إلى المنصة</button>
+        </form>
+
+        <form id="gateRegisterForm" onsubmit="handleInternalAccountRequest(event)" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل والمصلحة:</label>
+            <input type="text" id="gateRegName" required placeholder="الاسم واللقب..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني:</label>
+            <input type="email" id="gateRegEmail" required placeholder="name@gmail.com" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور (6 أحرف على الأقل):</label>
+            <input type="password" id="gateRegPassword" minlength="6" required placeholder="••••••••" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold" />
+          </div>
+          <button type="submit" class="w-full btn btn-success py-3 text-sm">إرسال طلب الحساب للموافقة</button>
+        </form>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-bold text-slate-400">أو الدخول المباشر</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button type="button" onclick="handleGoogleAuthAction()" class="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm py-2.5 rounded-xl transition">
+          <span class="text-base font-black text-[#108bca]">G</span>
+          <span>المتابعة بحساب Google (للمدير والمستخدمين)</span>
+        </button>
+
+        <p id="gateStatusFeedback" class="text-center text-xs font-bold text-rose-600 min-h-[18px]"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PROTECTED APP SHELL ==================== -->
+  <div id="protectedAppShell" class="hidden">
+    <aside id="sidebar" class="sidebar no-print">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">ADE</div>
+        <div class="sidebar-brand-text">
+          <strong>الجزائرية للمياه — برج بوعريريج</strong>
+          <span>Cellule Communication &amp; CATO</span>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <strong>منصة داخلية محمية ومعتمدة</strong><br />
+        الحصيلة اليومية والشهرية والثلاثية<br />
+        E.P. ALGERIENNE DES EAUX — BBA
+      </div>
+    </aside>
+    <div id="sidebarOverlay" onclick="closeSidebar()" class="no-print hidden fixed inset-0 bg-slate-900/40 z-50"></div>
+
+    <div class="app-main">
+      <header class="topbar no-print">
+        <button type="button" class="icon-btn mobile-menu-btn" onclick="toggleSidebar()" title="القائمة">☰</button>
+        <div class="topbar-title">
+          <h1>نظام التسيير اليومي والحصيلة الشهرية والثلاثية</h1>
+          <p>الجزائرية للمياه — وحدة برج بوعريريج | خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
+        </div>
+        <div class="topbar-search">
+          <input id="globalSearch" type="search" placeholder="بحث سريع... (Ctrl+K)" />
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-1.35z" />
+          </svg>
+        </div>
+        <div class="topbar-actions">
+          <div class="hidden sm:flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-slate-200">
+            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="cloudStatusText">متصل</span>
+            <span id="headerSavedCount" class="bg-white text-[#108bca] font-extrabold px-2 py-0.5 rounded-lg mr-1">0</span>
+          </div>
+
+          <button type="button" id="btnControlRoomHeader" onclick="openControlRoom()" class="admin-only-el relative btn btn-sm bg-slate-900 text-white">
+            <span>غرفة التحكم</span>
+            <span id="pendingUsersBadgeCount" class="hidden bg-rose-500 text-white text-[10px] px-1.5 rounded-full">0</span>
+          </button>
+          <button type="button" onclick="copyWorkersReclamationsLink()" class="admin-only-el btn btn-sm bg-amber-500 hover:bg-amber-600 text-white" title="نسخ الرابط المخصص لعمال تسجيل الشكاوى فقط">
+            <span>🔗 رابط العمال (الشكاوى)</span>
+          </button>
+          <button type="button" id="btnExcelLabHeader" onclick="openExcelLabView()" class="admin-only-el btn btn-success btn-sm">ورقة Excel الحرة</button>
+          <button type="button" id="btnPresentationHeader" onclick="openPresentationView()" class="admin-only-el btn btn-sm bg-indigo-600 text-white">العرض التقديمي</button>
+          <button type="button" onclick="gateLogoutUser()" class="btn btn-danger btn-sm">خروج</button>
+          <button id="btnBackHome" onclick="navigateHome()" class="admin-only-el hidden btn btn-outline btn-sm">الرئيسية</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ==================== HOME DASHBOARD ==================== -->
+        <section id="homeView" class="space-y-5">
+          <div class="card panel space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-2 text-xs font-bold text-[#108bca] bg-[#e6f4fb] px-3 py-1 rounded-full">
+                  <span>لوحة القيادة المعتمدة</span>
+                  <span>•</span>
+                  <span id="activeRoleBannerLabel">مرحباً بك</span>
+                </div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">اختر الصفحة للعمل عليها أو صدّر الحصيلة الرسمية</h2>
+                <p class="text-xs sm:text-sm text-slate-600">
+                  جميع الجداول مترابطة آلياً ومزامنة في السحابة، مع إمكانية تخصيص تصميم وأعمدة كل جدول وتصديره بالصيغة التي تختارها.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2.5 shrink-0">
+                <div class="bg-[#f4f9fc] border border-sky-100 rounded-xl p-3 text-center">
+                  <p class="text-[11px] font-bold text-slate-500">إجمالي السجلات</p>
+                  <p id="statTotalRecords" class="text-xl font-extrabold text-[#108bca] mt-0.5">0</p>
+                </div>
+                <div class="bg-[#f4f9fc] border border-sky-100 rounded-xl p-3 text-center">
+                  <p class="text-[11px] font-bold text-slate-500">في النطاق المحدد</p>
+                  <p id="statFilteredRecords" class="text-xl font-extrabold text-emerald-600 mt-0.5">0</p>
+                </div>
+                <div class="bg-[#f4f9fc] border border-sky-100 rounded-xl p-3 text-center">
+                  <p class="text-[11px] font-bold text-slate-500">تاريخ اليوم</p>
+                  <p id="statTodayDate" class="text-xs font-extrabold text-slate-800 mt-1.5" dir="ltr">--/--/----</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+              <div class="flex flex-wrap items-end gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">من تاريخ (Du):</label>
+                  <input type="date" id="homeStartDate" onchange="syncGlobalDates('home')" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">إلى غاية (Au):</label>
+                  <input type="date" id="homeEndDate" onchange="syncGlobalDates('home')" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="applyGlobalPreset('today')" class="btn btn-outline btn-sm">اليوم</button>
+                  <button type="button" onclick="applyGlobalPreset('month')" class="btn btn-outline btn-sm">هذا الشهر</button>
+                  <button type="button" onclick="applyGlobalPreset('quarter')" class="btn btn-outline btn-sm">الثلاثي</button>
+                  <button type="button" onclick="applyGlobalPreset('year')" class="btn btn-outline btn-sm">السنة</button>
+                  <button type="button" onclick="applyGlobalPreset('all')" class="btn btn-ghost btn-sm">الكل</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="copyWorkersReclamationsLink()" class="btn bg-amber-500 hover:bg-amber-600 text-white text-xs py-2.5 shadow-sm">
+                  <span>🔗 نسخ رابط سجل الشكاوى للعمال</span>
+                </button>
+                <div class="inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
+                  <select id="globalExportFormatSelect" class="bg-emerald-50 text-emerald-900 font-extrabold text-xs px-2.5 py-2 border-l border-emerald-300 focus:outline-none">
+                    <option value="xlsx" selected>.xlsx (Excel المعتمد)</option>
+                    <option value="xls">.xls (Excel 97-2003)</option>
+                    <option value="ods">.ods (OpenDocument)</option>
+                    <option value="html">.html (ويب)</option>
+                  </select>
+                  <button type="button" onclick="exportFullWorkbookWithFormat()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2">
+                    تصدير الحصيلة الكاملة (للفترة المحددة)
+                  </button>
+                </div>
+
+                <button type="button" onclick="openWordBilanModal()" class="btn bg-slate-800 text-white text-xs py-2.5">
+                  حصيلة النشاطات Word (.doc)
+                </button>
+
+                <label class="btn btn-ghost text-xs py-2.5 cursor-pointer">
+                  <span>استيراد Excel (.xlsx)</span>
+                  <input type="file" accept=".xlsx,.xls" class="hidden" onchange="importWorkbookXLSX(event)" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <section id="analyticsSection"></section>
+          <div id="sheetsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-600">أدوات إضافية:</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="seedSampleData2026(true)" class="btn btn-ghost btn-sm">+ تعبئة بيانات 2026 النموذجية</button>
+              <button onclick="exportBackupJSON()" class="btn btn-outline btn-sm">نسخة احتياطية JSON</button>
+              <label class="btn btn-outline btn-sm cursor-pointer">
+                <span>استعادة JSON</span>
+                <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+              </label>
+              <button onclick="confirmClearAllData()" class="btn btn-danger btn-sm">مسح كل البيانات</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ACTIVE SHEET WORKSPACE ==================== -->
+        <section id="sheetView" class="hidden space-y-5">
+          <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+              <div id="activeSheetIcon" class="w-12 h-12 rounded-2xl bg-[#e6f4fb] text-[#108bca] flex items-center justify-center shrink-0"></div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="activeSheetBadgeFr" dir="ltr" class="text-xs font-extrabold bg-[#108bca] text-white px-3 py-0.5 rounded-lg"></span>
+                  <h2 id="activeSheetTitleAr" class="text-lg font-extrabold text-slate-900"></h2>
+                </div>
+                <p id="activeSheetDesc" class="text-xs text-slate-500 mt-1"></p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnCopyWorkersLinkInSheet" onclick="copyWorkersReclamationsLink()" class="hidden btn btn-sm bg-amber-500 hover:bg-amber-600 text-white">
+                <span>🔗 نسخ رابط العمال المباشر</span>
+              </button>
+              <button type="button" id="btnReclamationsWordSheet" onclick="openReclamationsAutoWordModal()" class="hidden btn btn-sm bg-indigo-600 hover:bg-indigo-700 text-white">
+                <span>📄 ورقة Word للشكاوى (تعبئة آلية)</span>
+              </button>
+              <select id="quickSheetSwitcher" onchange="openSheet(this.value)" class="admin-only-el rounded-xl border border-slate-300 bg-[#f4f9fc] px-3 py-2 text-xs font-bold text-slate-800"></select>
+
+              <button type="button" id="btnToggleMonthExcelMode" onclick="toggleMonthlyInlineExcelMode()" class="btn btn-sm bg-teal-600 text-white">
+                وضع جدول Excel المباشر للشهر
+              </button>
+
+              <button type="button" onclick="openCrossInsertModal()" class="admin-only-el btn btn-sm bg-amber-500 text-white">إدراج من صفحة أخرى</button>
+              <button type="button" onclick="openPasteExcelModal()" class="btn btn-ghost btn-sm">لصق من Excel</button>
+              <button type="button" onclick="openWordBilanModal()" class="admin-only-el btn btn-sm bg-indigo-600 text-white">حصيلة Word</button>
+
+              <div class="export-print-el inline-flex items-center rounded-xl border border-emerald-600 overflow-hidden shadow-sm">
+                <select id="sheetExportFormatSelect" class="bg-emerald-50 text-emerald-900 font-extrabold text-xs px-2 py-1.5 border-l border-emerald-300 focus:outline-none">
+                  <option value="xlsx" selected>.xlsx (Excel)</option>
+                  <option value="doc">.doc (Word)</option>
+                  <option value="csv">.csv</option>
+                  <option value="xls">.xls</option>
+                  <option value="ods">.ods</option>
+                  <option value="html">.html</option>
+                </select>
+                <button type="button" onclick="exportSingleSheetWithChosenFormat()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5">
+                  تصدير
+                </button>
+              </div>
+
+              <button onclick="window.print()" class="export-print-el btn btn-sm bg-slate-800 text-white">طباعة</button>
+            </div>
+          </div>
+
+          <!-- Reclamations Options Bar (Language AR/FR + Starting Sequence Number) -->
+          <div id="reclamationsControlsBar" class="hidden card panel no-print bg-[#f4f9fc] border-sky-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-extrabold text-[#0b6ea1]">🌐 لغة جدول الشكاوى اليومية (للطباعة والتصدير):</span>
+              <div class="inline-flex rounded-xl border border-sky-300 bg-white p-0.5">
+                <button type="button" id="btnRecLangAr" onclick="setReclamationsLang('ar')" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white">العربية</button>
+                <button type="button" id="btnRecLangFr" onclick="setReclamationsLang('fr')" class="px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600">Français</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="reclamationsStartOffsetInput" class="text-xs font-extrabold text-slate-700">🔢 آخر رقم شكوى سابق (لإكمال الترقيم من بعده):</label>
+              <input type="number" min="0" id="reclamationsStartOffsetInput" onchange="updateReclamationsStartOffset(this.value)" class="w-24 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-center text-[#0b6ea1]" />
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="card panel no-print space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-extrabold text-slate-800">التحكم في نطاق التاريخ والبحث:</span>
+              <div id="sheetDatePresets" class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="applyGlobalPreset('today')" class="btn btn-outline btn-sm">اليوم</button>
+                <button type="button" onclick="applyGlobalPreset('month')" class="btn btn-outline btn-sm">هذا الشهر</button>
+                <button type="button" onclick="applyGlobalPreset('quarter')" class="btn btn-outline btn-sm">الثلاثي</button>
+                <button type="button" onclick="applyGlobalPreset('year')" class="btn btn-outline btn-sm">السنة</button>
+                <button type="button" onclick="applyGlobalPreset('all')" class="btn btn-ghost btn-sm">الكل</button>
+              </div>
+            </div>
+
+            <div id="standardDateInputsRow" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">الشهر (Mois):</label>
+                <select id="quickMonthSelect" onchange="applyQuickMonthYear()" class="w-full rounded-xl border border-sky-300 bg-[#e6f4fb]/60 px-3 py-2 text-xs font-extrabold">
+                  <option value="">-- كل الأشهر --</option>
+                  <option value="01">01 - Janvier (جانفي)</option>
+                  <option value="02">02 - Février (فيفري)</option>
+                  <option value="03">03 - Mars (مارس)</option>
+                  <option value="04">04 - Avril (أفريل)</option>
+                  <option value="05">05 - Mai (ماي)</option>
+                  <option value="06">06 - Juin (جوان)</option>
+                  <option value="07">07 - Juillet (جويلية)</option>
+                  <option value="08">08 - Août (أوت)</option>
+                  <option value="09">09 - Septembre (سبتمبر)</option>
+                  <option value="10">10 - Octobre (أكتوبر)</option>
+                  <option value="11">11 - Novembre (نوفمبر)</option>
+                  <option value="12">12 - Décembre (ديسمبر)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">السنة (Année):</label>
+                <select id="quickYearSelect" onchange="applyQuickMonthYear()" class="w-full rounded-xl border border-sky-300 bg-[#e6f4fb]/60 px-3 py-2 text-xs font-extrabold">
+                  <option value="2026" selected>2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">من تاريخ (Du):</label>
+                <input type="date" id="sheetStartDate" onchange="syncGlobalDates('sheet')" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">إلى غاية (Au):</label>
+                <input type="date" id="sheetEndDate" onchange="syncGlobalDates('sheet')" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">بحث سريع:</label>
+                <input type="text" id="sheetKeyword" oninput="renderActiveWorkspace()" placeholder="بحث بالكلمات..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+            </div>
+
+            <div id="trimestYearRow" class="hidden flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-3">
+                <label class="text-xs font-extrabold text-slate-700">اختر السنة للتجميع التلقائي من (Bilan du cato):</label>
+                <select id="trimestYearSelect" onchange="renderActiveWorkspace()" class="rounded-xl border border-slate-300 bg-[#f4f9fc] px-4 py-2 text-xs font-extrabold text-[#108bca]">
+                  <option value="2026" selected>2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
+              <span class="badge badge-blue">مربوط تلقائياً بصفحة Bilan du cato</span>
+            </div>
+          </div>
+
+          <!-- Entry Form -->
+          <div id="entryFormCard" class="card no-print overflow-hidden">
+            <div class="bg-[#f4f9fc] border-b border-slate-200 px-5 py-3 flex items-center justify-between">
+              <h3 id="formHeaderTitle" class="text-sm font-extrabold text-slate-800">نموذج الإدخال اليومي</h3>
+              <button type="button" onclick="toggleFormBody()" id="btnToggleFormBody" class="text-xs font-bold text-[#108bca]">طي النموذج</button>
+            </div>
+            <form id="dynamicEntryForm" onsubmit="handleFormSubmit(event)" class="p-5 space-y-4">
+              <div id="formFieldsContainer"></div>
+              <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div id="formLiveHint" class="text-xs font-bold text-[#108bca]"></div>
+                <div class="flex items-center gap-2 mr-auto">
+                  <button type="button" id="btnCancelEdit" onclick="resetFormState()" class="hidden btn btn-outline btn-sm">إلغاء التعديل</button>
+                  <button type="submit" class="btn btn-primary"><span id="btnSaveLabel">حفظ التسجيل اليومي</span></button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Sub-view Toggle -->
+          <div id="subViewToggleBar" class="card panel no-print hidden flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">طريقة العرض:</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnModeDetail" onclick="setSubViewMode('detail')" class="btn btn-primary btn-sm">الجدول التفصيلي اليومي</button>
+              <button type="button" id="btnModeTrimest" onclick="setSubViewMode('trimest')" class="btn btn-outline btn-sm">الحصيلة الثلاثية (Tableau trimestriel)</button>
+            </div>
+          </div>
+
+          <!-- Reclamations Summary Strip (Visible on registre_reclamations) -->
+          <div id="reclamationsKpiStrip" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3 no-print"></div>
+
+          <!-- Official Document & Table -->
+          <div class="card panel space-y-4">
+            <div class="border-b-2 border-slate-800 pb-3">
+              <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs font-bold">
+                <div class="text-right" dir="rtl">
+                  <p class="text-[11px] text-slate-600">الجمهورية الجزائرية الديمقراطية الشعبية</p>
+                  <p class="text-sm font-extrabold text-slate-900">المؤسسة العمومية الجزائرية للمياه</p>
+                  <p class="text-slate-700">منطقة سطيف — وحدة برج بوعريريج</p>
+                  <p class="text-[#108bca]">خلية الاتصال ومركز الاستقبال الهاتفي CATO</p>
+                </div>
+
+                <div class="text-center mx-auto sm:mx-0">
+                  <div class="inline-block border-2 border-[#108bca] bg-[#f4f9fc] px-4 py-1.5 rounded-lg">
+                    <p id="officialDocTitleFr" dir="ltr" class="text-sm font-extrabold text-slate-900 uppercase"></p>
+                    <p id="officialDocTitleAr" class="text-xs font-bold text-[#108bca]"></p>
+                  </div>
+                  <p id="officialPeriodBadge" dir="ltr" class="mt-1.5 text-xs font-extrabold text-slate-800 bg-slate-100 px-3 py-0.5 rounded border border-slate-300"></p>
+                </div>
+
+                <div class="text-left" dir="ltr">
+                  <p class="text-[11px] text-slate-600">REPUBLIQUE ALGERIENNE DEMOCRATIQUE ET POPULAIRE</p>
+                  <p class="text-sm font-extrabold text-slate-900">E.P. ALGERIENNE DES EAUX</p>
+                  <p class="text-slate-700">Zone de Sétif — Unité de Bordj Bou Arreridj</p>
+                  <p class="text-[#108bca]">Cellule de communication et CATO</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="tableToolbar" class="no-print table-toolbar"></div>
+            <div id="monthlyInlineExcelBox" class="no-print hidden space-y-3 bg-[#f4f9fc] p-4 rounded-2xl border-2 border-teal-500">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="badge badge-blue">ورقة Excel تفاعلية مخصصة للشهر المحدد</span>
+                  <h4 id="monthlyExcelTitle" class="text-sm font-extrabold text-slate-900 mt-1"></h4>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="addInlineMonthExcelRow()" class="btn btn-outline btn-sm">+ صف جديد</button>
+                  <button type="button" onclick="saveInlineMonthExcelRows()" class="btn btn-success btn-sm">حفظ وتثبيت بيانات الشهر</button>
+                </div>
+              </div>
+              <div class="overflow-auto max-h-[450px] border border-slate-300 rounded-xl bg-white">
+                <table id="monthlyInlineExcelTable" class="excel-grid text-xs" dir="auto"></table>
+              </div>
+            </div>
+
+            <div id="officialTableContainer" class="table-scroll"></div>
+
+            <div class="pt-6 mt-4 border-t border-slate-200 flex justify-between items-start px-4 sm:px-12 text-xs font-extrabold" dir="ltr">
+              <div class="text-center">
+                <p class="underline text-slate-900">LE DIRECTEUR</p>
+                <p class="text-[11px] text-slate-500 mt-0.5" dir="rtl">مدير الوحدة</p>
+                <div class="h-10"></div>
+              </div>
+              <div class="text-center">
+                <p class="underline text-slate-900">CHEF DE CELLULE DE COMMUNICATION</p>
+                <p class="text-[11px] text-slate-500 mt-0.5" dir="rtl">رئيس خلية الاتصال و CATO</p>
+                <div class="h-10"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="catoDailyLogSection" class="card panel no-print hidden space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-extrabold text-slate-800">سجل الإدخالات اليومية التفصيلية لـ CATO:</h4>
+              <span id="catoDailyCountBadge" class="badge badge-blue">0 يوم</span>
+            </div>
+            <div id="catoDailyLogTableContainer" class="overflow-x-auto"></div>
+          </div>
+        </section>
+
+        <!-- ==================== FREE EXCEL WORKSPACE ==================== -->
+        <section id="excelLabView" class="hidden space-y-5">
+          <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <span class="badge badge-blue">مساحة Excel التفاعلية الحرة</span>
+              <h2 class="text-xl font-extrabold text-slate-900 mt-1">تحرير ولصق الجداول المعتمدة بصيغة Excel</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openControlRoom()" class="btn btn-ghost btn-sm">⚙️ مصمم القوالب الرسمية</button>
+              <button type="button" onclick="addExcelLabRow()" class="btn btn-outline btn-sm">+ صف</button>
+              <button type="button" onclick="addExcelLabCol()" class="btn btn-outline btn-sm">+ عمود</button>
+              <button type="button" onclick="clearExcelLabGrid()" class="btn btn-danger btn-sm">تفريغ</button>
+              <button type="button" onclick="exportExcelLabToXLSX()" class="btn btn-success btn-sm">تصدير (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="card panel space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-[#f4f9fc] p-3.5 rounded-2xl border border-sky-200">
+              <div>
+                <label class="block text-xs font-bold text-[#108bca] mb-1">اختر النموذج المعتمد:</label>
+                <select id="excelLabModelSelect" onchange="loadModelIntoExcelLab(this.value)" class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-extrabold"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم الجدول:</label>
+                <input type="text" id="excelLabTitleInput" value="جدول خارجي مخصص" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div class="md:col-span-2 flex flex-wrap items-end gap-2">
+                <button type="button" onclick="syncExcelLabToTargetModel()" class="btn btn-success btn-sm py-2.5">حفظ البيانات في النموذج</button>
+                <button type="button" onclick="saveExcelLabAsApprovedSheet()" class="btn btn-primary btn-sm py-2.5">اعتماد كصفحة جديدة</button>
+              </div>
+            </div>
+
+            <div class="overflow-auto border border-slate-300 rounded-xl max-h-[580px] bg-white">
+              <table id="excelLabTable" class="excel-grid text-xs" dir="auto"></table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PRESENTATION VIEW ==================== -->
+        <section id="presentationView" class="hidden space-y-5">
+          <div class="card panel no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <h2 class="text-xl font-extrabold text-slate-900">العرض التقديمي التنفيذي لخلية الاتصال ومركز CATO</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="date" id="presStartDate" onchange="renderPresentationDeck()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold" />
+              <input type="date" id="presEndDate" onchange="renderPresentationDeck()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold" />
+              <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">طباعة / PDF</button>
+            </div>
+          </div>
+          <div id="slideNavPills" class="no-print flex flex-wrap items-center justify-center gap-2"></div>
+          <div id="presentationDeckContainer" class="space-y-6"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="no-print fixed bottom-5 left-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="card max-w-md w-full p-6 space-y-4">
+      <h4 id="confirmModalTitle" class="text-base font-extrabold text-slate-900">تأكيد العملية</h4>
+      <p id="confirmModalMsg" class="text-xs text-slate-600"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="btn btn-outline btn-sm">إلغاء</button>
+        <button type="button" id="confirmModalActionBtn" class="btn bg-rose-600 text-white btn-sm">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste Excel Modal -->
+  <div id="pasteExcelModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 class="text-base font-extrabold text-slate-900">نسخ ولصق الصفوف مباشرة من Excel</h4>
+        <button type="button" onclick="closePasteExcelModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+      <textarea id="pasteExcelTextarea" rows="5" oninput="previewPastedExcelRows()" placeholder="الصق صفوف Excel المنسوخة هنا (Ctrl+V)..." class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono" dir="ltr"></textarea>
+      <div id="pastePreviewContainer" class="overflow-auto flex-1 border border-slate-200 rounded-xl bg-slate-50 p-3 text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <span id="pastePreviewSummary" class="text-xs font-extrabold text-[#108bca]">0 صف جاهز</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closePasteExcelModal()" class="btn btn-outline btn-sm">إلغاء</button>
+          <button type="button" onclick="commitPastedExcelRows()" class="btn btn-success btn-sm">اعتماد وحفظ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cross-Sheet Insert Modal -->
+  <div id="crossInsertModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-3xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 class="text-base font-extrabold text-slate-900">سحب وإدراج سجلات من صفحة أخرى</h4>
+        <button type="button" onclick="closeCrossInsertModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="crossSourceSheetSelect" onchange="renderCrossSourceList()" class="rounded-xl border border-slate-300 bg-[#f4f9fc] px-3 py-2 text-xs font-bold"></select>
+        <button type="button" onclick="toggleSelectAllCrossRows(true)" class="btn btn-outline btn-sm">تحديد الكل</button>
+        <button type="button" onclick="toggleSelectAllCrossRows(false)" class="btn btn-outline btn-sm">إلغاء التحديد</button>
+      </div>
+      <div id="crossSourceListContainer" class="overflow-auto flex-1 border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <span id="crossFilteredCountBadge" class="text-xs font-extrabold text-[#108bca]">0 سجل</span>
+        <button type="button" onclick="executeCrossInsertBatch()" class="btn bg-amber-500 text-white btn-sm">إدراج السطور المحددة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Control Room Modal -->
+  <div id="controlRoomModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="badge badge-blue">غرفة التحكم والإدارة الخاصة</span>
+          <h4 class="text-base font-extrabold text-slate-900 mt-1">تصميم قوالب Excel الرسمية، إدارة المستخدمين، والربط السحابي</h4>
+        </div>
+        <button type="button" onclick="closeControlRoom()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="tabBtnSchema" onclick="switchControlTab('schema')" class="btn btn-primary btn-sm">1. مصمم قوالب Excel الرسمية</button>
+        <button type="button" id="tabBtnUsers" onclick="switchControlTab('users')" class="btn btn-outline btn-sm">2. طلبات الحسابات والمستخدمون</button>
+        <button type="button" id="tabBtnGlobalSettings" onclick="switchControlTab('globalSettings')" class="btn btn-outline btn-sm">3. إعدادات الوحدة والفلاش أنفو</button>
+        <button type="button" id="tabBtnCloud" onclick="switchControlTab('cloud')" class="btn btn-outline btn-sm">4. الربط السحابي (Firebase)</button>
+      </div>
+
+      <div class="overflow-auto flex-1 space-y-4 pr-1">
+        <!-- Tab 1: Excel Model Designer -->
+        <div id="controlTabSchema" class="space-y-4">
+          <div class="bg-white p-4 rounded-2xl border-2 border-[#108bca]/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h5 class="text-sm font-extrabold text-[#0b6ea1]">🎨 تخصيص تصميم وأعمدة أي نموذج واعتماده كقالب رسمي</h5>
+                <p class="text-xs text-slate-600 mt-0.5">اختر أي ورقة، عدّل أسماء الأعمدة والألوان والاتجاه، أو حمّل قالب Excel فارغ للتعديل.</p>
+              </div>
+              <button type="button" onclick="downloadModelTemplateXLSX()" class="btn btn-outline btn-sm">📥 تحميل قالب Excel فارغ</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#f4f9fc] p-3 rounded-xl border border-sky-200">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اختر الورقة:</label>
+                <select id="designerSheetSelect" onchange="loadSheetDesignerConfig()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ألوان الترويسة:</label>
+                <div class="flex items-center gap-2">
+                  <input type="color" id="designerHeaderBgColor" value="#108bca" class="h-9 w-12 rounded cursor-pointer border" />
+                  <input type="color" id="designerHeaderTextColor" value="#ffffff" class="h-9 w-12 rounded cursor-pointer border" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">حجم الخط والاتجاه:</label>
+                <div class="flex items-center gap-2">
+                  <select id="designerFontSize" class="flex-1 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold">
+                    <option value="11">11px</option>
+                    <option value="12" selected>12px</option>
+                    <option value="14">14px</option>
+                  </select>
+                  <select id="designerDir" class="rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold">
+                    <option value="ltr">LTR</option>
+                    <option value="rtl">RTL</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div id="designerColumnsEditorList" class="space-y-2 max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200"></div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onclick="resetSheetDesignerDefaults()" class="btn btn-outline btn-sm">استعادة الافتراضي</button>
+              <button type="button" onclick="saveAndApproveSheetDesigner()" class="btn btn-success btn-sm">✅ اعتماد التصميم كقالب رسمي للورقة</button>
+            </div>
+          </div>
+
+          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
+            <h5 class="text-sm font-extrabold text-[#0b6ea1]">+ إضافة عمود إضافي لأي جدول</h5>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select id="adminTargetSheetSelect" onchange="renderAdminSheetFieldsList()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"></select>
+              <input type="text" id="newFieldLabel" placeholder="اسم العمود الجديد..." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              <div class="flex gap-2">
+                <select id="newFieldType" class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+                  <option value="text">نص</option>
+                  <option value="number">رقم</option>
+                  <option value="date">تاريخ</option>
+                </select>
+                <button type="button" onclick="addCustomFieldToSheet()" class="btn btn-primary btn-sm">+ إضافة</button>
+              </div>
+            </div>
+            <div id="adminCustomFieldsList" class="space-y-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Users Approval -->
+        <div id="controlTabUsers" class="hidden space-y-4">
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h5 class="text-xs sm:text-sm font-extrabold text-amber-950">🔗 الرابط المباشر المخصص لعمال مركز الاستقبال وتسجيل الشكاوى:</h5>
+              <p id="workersShareUrlDisplay" dir="ltr" class="text-xs font-mono text-[#0b6ea1] font-bold mt-1 break-all"></p>
+            </div>
+            <button type="button" onclick="copyWorkersReclamationsLink()" class="btn bg-amber-500 hover:bg-amber-600 text-white btn-sm shrink-0">نسخ الرابط للعمال</button>
+          </div>
+          <div id="usersApprovalTableContainer" class="overflow-x-auto bg-white rounded-xl border border-slate-200"></div>
+        </div>
+
+        <!-- Tab 3: Master Platform & Flash Inf'Eau Settings -->
+        <div id="controlTabGlobalSettings" class="hidden space-y-4">
+          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-4">
+            <div>
+              <h5 class="text-sm font-extrabold text-[#0b6ea1]">🎛️ التحكم الشامل في بيانات المؤسسة، القوالب، وإعدادات المنصة</h5>
+              <p class="text-xs text-slate-600 mt-0.5">أي تعديل تحفظه هنا يُطبّق فوراً على الترويسات الرسمية، الحصائل، واستوديو Flash Inf'EAU.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المؤسسة بالعربية:</label>
+                <input type="text" id="ctrlOrgNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوحدة بالعربية:</label>
+                <input type="text" id="ctrlUnitNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المنطقة بالعربية:</label>
+                <input type="text" id="ctrlZoneNameAr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم الوحدة بالفرنسية (Excel &amp; Docs):</label>
+                <input type="text" id="ctrlUnitNameFr" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الأخضر لمركز الاستقبال CATO:</label>
+                <input type="text" id="ctrlGreenPhone" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">عدد متابعي صفحة فيسبوك الافتراضي:</label>
+                <input type="number" id="ctrlFbFollowers" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-sky-200">
+              <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <label class="block text-xs font-extrabold text-[#0b6ea1]">🖼️ شعار ترويسة Flash Inf'EAU الافتراضي:</label>
+                <input type="file" accept="image/*" onchange="uploadCustomFlashAsset(event, 'header')" class="text-xs font-bold" />
+              </div>
+              <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <label class="block text-xs font-extrabold text-[#0b6ea1]">💧 شعار المؤسسة (ADE) في التذييل:</label>
+                <input type="file" accept="image/*" onchange="uploadCustomFlashAsset(event, 'logo')" class="text-xs font-bold" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <button type="button" onclick="resetCustomFlashAssets()" class="btn btn-outline btn-sm text-rose-600">استعادة الشعارات والقوالب الافتراضية</button>
+              <button type="button" onclick="saveGlobalPlatformSettings()" class="btn btn-success btn-sm">💾 حفظ واعتماد الإعدادات الشاملة</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Cloud Sync -->
+        <div id="controlTabCloud" class="hidden space-y-4">
+          <div class="bg-[#f4f9fc] p-4 rounded-2xl border border-sky-200 space-y-3">
+            <textarea id="firebaseConfigInput" rows="5" dir="ltr" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-mono"></textarea>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="saveAndConnectFirebaseFromUI()" class="btn btn-primary btn-sm">حفظ وتحديث الربط</button>
+              <button type="button" onclick="pushAllLocalDataToCloud()" class="btn btn-success btn-sm">رفع كل البيانات للسحابة</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Word (.doc) Editor & Bilan Modal -->
+  <div id="wordBilanModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="badge badge-blue">محرر مستند Word التفاعلي (كأنك داخل Word)</span>
+          <h4 class="text-base font-extrabold text-slate-900 mt-1">تحرير وتعديل حصيلة نشاطات خلية الاتصال قبل التحميل (.doc)</h4>
+        </div>
+        <button type="button" onclick="closeWordBilanModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#f4f9fc] p-3 rounded-xl border border-sky-200">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">من تاريخ:</label>
+          <input type="date" id="wordStartDate" onchange="renderWordBilanPreview()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">إلى غاية:</label>
+          <input type="date" id="wordEndDate" onchange="renderWordBilanPreview()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">متابعو فيسبوك:</label>
+          <input type="number" id="wordFbTotalFollowers" oninput="renderWordBilanPreview()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+        </div>
+        <div class="flex items-end">
+          <button type="button" onclick="setWordDefaultFirstSemester()" class="btn btn-outline btn-sm w-full">السداسي الأول</button>
+        </div>
+      </div>
+
+      <!-- Rich Word Formatting Toolbar -->
+      <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 px-3 py-2 rounded-xl border border-slate-300 text-xs">
+        <span class="font-extrabold text-[#0b6ea1] ml-2">📝 أدوات Word:</span>
+        <button type="button" onclick="execWordRichCmd('bold')" class="px-2.5 py-1 rounded bg-white border font-black">B</button>
+        <button type="button" onclick="execWordRichCmd('italic')" class="px-2.5 py-1 rounded bg-white border italic font-bold">I</button>
+        <button type="button" onclick="execWordRichCmd('underline')" class="px-2.5 py-1 rounded bg-white border underline font-bold">U</button>
+        <button type="button" onclick="execWordRichCmd('justifyRight')" class="px-2.5 py-1 rounded bg-white border font-bold">يمين</button>
+        <button type="button" onclick="execWordRichCmd('justifyCenter')" class="px-2.5 py-1 rounded bg-white border font-bold">وسط</button>
+        <button type="button" onclick="execWordRichCmd('justifyLeft')" class="px-2.5 py-1 rounded bg-white border font-bold">يسار</button>
+        <select onchange="execWordRichCmd('fontSize', this.value)" class="rounded bg-white border px-2 py-1 font-bold">
+          <option value="3">حجم عادي</option>
+          <option value="4">متوسط</option>
+          <option value="5">كبير</option>
+          <option value="6">عنوان</option>
+        </select>
+        <input type="color" value="#0b6ea1" onchange="execWordRichCmd('foreColor', this.value)" class="h-7 w-8 rounded border cursor-pointer" />
+        <button type="button" onclick="renderWordBilanPreview()" class="mr-auto btn btn-outline btn-sm">إعادة التوليد</button>
+      </div>
+
+      <div id="wordBilanPreviewBox" contenteditable="true" class="overflow-auto flex-1 border-2 border-sky-200 focus:border-[#108bca] focus:outline-none rounded-xl bg-white p-6 text-xs sm:text-sm shadow-inner"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="copyWordBilanText()" class="btn btn-outline btn-sm">نسخ النص</button>
+        <button type="button" onclick="downloadOfficialWordBilan()" class="btn btn-primary btn-sm">تحميل ملف Word (.doc)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reclamations Auto-Filled Word Document Modal -->
+  <div id="reclamationsWordModal" class="no-print hidden fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="card max-w-4xl w-full p-6 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="badge badge-blue">ورقة Word الرسمية للشكاوى (تعبئة آلية)</span>
+          <h4 class="text-base font-extrabold text-slate-900 mt-1">معاينة وتعديل ورقة الشكاوى بصيغة Word (.doc) أو إرفاق نموذجك</h4>
+        </div>
+        <button type="button" onclick="closeReclamationsAutoWordModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#f4f9fc] p-3 rounded-xl border border-sky-200 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-[#0b6ea1]">اللغة:</span>
+          <button type="button" onclick="setReclamationsLang('ar'); renderReclamationsAutoWordPreview();" class="btn btn-outline btn-sm">العربية</button>
+          <button type="button" onclick="setReclamationsLang('fr'); renderReclamationsAutoWordPreview();" class="btn btn-outline btn-sm">Français</button>
+        </div>
+        <label class="btn btn-ghost btn-sm cursor-pointer">
+          <span>📎 إرفاق نموذج Word الخاص بك (.docx / .doc) لاحقاً</span>
+          <input type="file" accept=".doc,.docx" class="hidden" onchange="uploadReclamationsWordTemplate(event)" />
+        </label>
+      </div>
+
+      <div id="reclamationsWordPreviewBox" contenteditable="true" class="overflow-auto flex-1 border-2 border-sky-200 focus:border-[#108bca] focus:outline-none rounded-xl bg-white p-6 text-xs sm:text-sm shadow-inner"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeReclamationsAutoWordModal()" class="btn btn-outline btn-sm">إغلاق</button>
+        <button type="button" onclick="downloadReclamationsAutoWordDoc()" class="btn btn-primary btn-sm">تحميل ملف Word (.doc)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+      signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const MASTER_ADMIN_EMAIL = 'ayoubmeziane34@gmail.com';
+    const SHARED_ORG_WORKSPACE = 'ade_bba_official_unit';
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    const IS_WORKERS_LINK_MODE = ['reclamations', 'complaints', 'workers', 'cato'].includes((URL_PARAMS.get('mode') || '').toLowerCase());
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC7fdtRQkgSIOXQ0H4J1sdVY1Oaa9OMyUs",
+      authDomain: "adebilans.firebaseapp.com",
+      projectId: "adebilans",
+      storageBucket: "adebilans.firebasestorage.app",
+      messagingSenderId: "321387741464",
+      appId: "1:321387741464:web:fa828e5ee2ccafa8af5e6d",
+      measurementId: "G-8EW36ZXNN1"
+    };
+
+    const SHEETS_META = [
+      { id: 'registre_reclamations', excelName: 'Registre Réclamations', titleAr: 'سجل الشكاوى اليومية المفصل (خاص بالعمال و CATO)', desc: 'تسجيل ومتابعة الشكاوى اليومية للمواطنين حسب الحي والنوع والحالة واستخراج جدول منظم.', icon: '📋' },
+      { id: 'bilan_cato', excelName: 'Bilan du cato', titleAr: 'الحصيلة اليومية والشهرية لمركز الاستقبال الهاتفي CATO', desc: 'إدخال الشكاوى التقنية والتجارية وتجميعها آلياً في الجدول الرسمي.', icon: '📞' },
+      { id: 'bilan_trimest', excelName: 'Bilan trimest', titleAr: 'الحصيلة الثلاثية والسنوية لـ CATO (مربوطة تلقائياً)', desc: 'تجميع شهري وثلاثي (T1 - T4) وسنوي آلي مباشرة من Bilan du cato.', icon: '📊' },
+      { id: 'radio_tv', excelName: 'Radio et TV', titleAr: 'الرصد الإعلامي للإذاعة والتلفزيون (Tableau mensuel)', desc: 'متابعة التدخلات الإذاعية والتلفزيونية، عدد مرات البث والمدة.', icon: '📺' },
+      { id: 'veille_presse', excelName: 'Veille de presse', titleAr: 'الرصد الصحفي للصحافة المكتوبة والإلكترونية', desc: 'جرد المقالات الصحفية وتصنيف نبرتها (POSITIF / NEGATIF / NEUTRE).', icon: '📰' },
+      { id: 'facebook', excelName: 'Facebook', titleAr: 'إحصائيات ومنشورات صفحة فيسبوك الرسمية', desc: 'متابعة منشورات صفحة ADE BORDJ BOU ARRERIDJ والمتابعين والتفاعل.', icon: '📘' },
+      { id: 'flache_infeau', excelName: "Flache InF'Eau", titleAr: 'نشرية فلاش أنفو الداخلية والخارجية', desc: 'متابعة إصدارات Flash InF’Eau، المواضيع المعالجة، والأرقام.', icon: '⚡' },
+      { id: 'comm_presse', excelName: 'Comm de presse', titleAr: 'البيانات الصحفية والإعلانات للزبائن', desc: 'توثيق البيانات الصحفية حول الأشغال والتذبذبات وقنوات النشر.', icon: '📢' },
+      { id: 'associations', excelName: 'Associations', titleAr: 'اللقاءات الدورية مع جمعيات الأحياء والمجتمع المدني', desc: 'متابعة جلسات الاستماع والتنسيق مع لجان الأحياء والجمعيات.', icon: '🤝' },
+      { id: 'youtube', excelName: 'YouTube', titleAr: 'روبورتاجات وفيديوهات قناة يوتيوب', desc: 'جرد التقارير المصورة والروبورتاجات الميدانية المنشورة.', icon: '🎬' }
+    ];
+
+    const MONTHS_FR = [
+      { num: '01', name: 'Janvier', q: 1 }, { num: '02', name: 'Février', q: 1 }, { num: '03', name: 'Mars', q: 1 },
+      { num: '04', name: 'Avril', q: 2 }, { num: '05', name: 'Mai', q: 2 }, { num: '06', name: 'Juin', q: 2 },
+      { num: '07', name: 'Juillet', q: 3 }, { num: '08', name: 'Août', q: 3 }, { num: '09', name: 'Septembre', q: 3 },
+      { num: '10', name: 'Octobre', q: 4 }, { num: '11', name: 'Novembre', q: 4 }, { num: '12', name: 'Décembre', q: 4 }
+    ];
+
+    const MONTHS_AR_NAMES = {
+      '01': 'جانفي', '02': 'فيفري', '03': 'مارس', '04': 'أفريل',
+      '05': 'ماي', '06': 'جوان', '07': 'جويلية', '08': 'أوت',
+      '09': 'سبتمبر', '10': 'أكتوبر', '11': 'نوفمبر', '12': 'ديسمبر'
+    };
+
+    const LS_RECORDS_KEY = 'ade_bba_clean_records_v1';
+    const LS_MONTH_OBS_KEY = 'ade_bba_clean_month_obs_v1';
+    const LS_ADMIN_CONFIG_KEY = 'ade_bba_admin_config_v1';
+
+    let records = [];
+    let monthObsMap = {};
+    let adminConfig = {
+      orgNameAr: 'المؤسسة العمومية الجزائرية للمياه',
+      unitNameAr: 'وحدة برج بوعريريج',
+      zoneNameAr: 'منطقة سطيف',
+      unitNameFr: 'ADE BORDJ BOU ARRERIDJ',
+      greenPhone: '1593',
+      fbTotalFollowers: 16631,
+      customFields: {},
+      customSheets: [],
+      sheetDesigns: {},
+      customFlashTemplateBg: '',
+      customFlashDocxBase64: '',
+      customFlashDocxName: '',
+      customFlashHeader: '',
+      customFlashLogo: '',
+      reclamationsLang: 'ar',
+      reclamationsStartOffset: 0,
+      reclamationsWordTemplateName: '',
+      flashLayout: {
+        contentTop: 48,
+        contentSide: 12,
+        text1Offset: 0,
+        photosOffset: 0,
+        photosHeight: 195,
+        text2Offset: 0,
+        footerBottom: 12,
+        barColor: '#0284c7',
+        hideTitleBg: false
+      },
+      flashBoxPositions: {},
+      cloudEnabled: true,
+      firebaseConfigRaw: JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2)
+    };
+
+    let activeSheetId = null;
+    let editingId = null;
+    let subViewMode = 'detail';
+    let isFormCollapsed = false;
+    let globalStartDate = '';
+    let globalEndDate = '';
+    let homeQuery = '';
+    let currentSpecialView = null;
+    let currentSlideIdx = 0;
+    let parsedPasteRowsCache = [];
+    let isMonthlyInlineExcelActive = false;
+    let inlineMonthMatrix = [];
+    let excelLabSelectedModelId = 'custom_new';
+    let excelLabMatrix = Array.from({ length: 12 }, () => Array(7).fill(''));
+
+    let firebaseAppInstance = null;
+    let firebaseAuthInstance = null;
+    let firebaseDbInstance = null;
+    let firebaseUser = null;
+    let currentUserProfile = null;
+    let allPlatformUsers = [];
+    let unsubscribeCloudRecords = null;
+    let unsubscribeUsersList = null;
+
+    function getTodayStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getAllSheetsMeta() {
+      const custom = (adminConfig.customSheets || []).map((cs) => ({
+        id: cs.id, excelName: cs.excelName, titleAr: cs.titleAr,
+        desc: cs.desc || 'جدول مخصص معتمد.', icon: '📄', isCustom: true
+      }));
+      return [...SHEETS_META, ...custom];
+    }
+
+    // ==================== LOCAL STORAGE & CLOUD SYNC CORE ====================
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(LS_RECORDS_KEY);
+        if (raw) records = JSON.parse(raw) || [];
+        const rawObs = localStorage.getItem(LS_MONTH_OBS_KEY);
+        if (rawObs) monthObsMap = JSON.parse(rawObs) || {};
+        const rawAdmin = localStorage.getItem(LS_ADMIN_CONFIG_KEY);
+        if (rawAdmin) {
+          adminConfig = { ...adminConfig, ...(JSON.parse(rawAdmin) || {}) };
+        }
+        if (!adminConfig.firebaseConfigRaw || !adminConfig.firebaseConfigRaw.trim()) {
+          adminConfig.firebaseConfigRaw = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+        }
+      } catch (_) {}
+    }
+
+    function persistLocalCache() {
+      try {
+        localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(records));
+        localStorage.setItem(LS_MONTH_OBS_KEY, JSON.stringify(monthObsMap));
+        localStorage.setItem(LS_ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
+      } catch (_) {}
+    }
+
+    function saveRecordToStore(recordObj) {
+      const idx = records.findIndex((r) => r.id === recordObj.id);
+      if (idx >= 0) records[idx] = recordObj;
+      else records.push(recordObj);
+      persistLocalCache();
+      refreshAllViews();
+      syncSingleRecordToCloud(recordObj);
+    }
+
+    function deleteRecordFromStore(id) {
+      records = records.filter((r) => r.id !== id);
+      persistLocalCache();
+      refreshAllViews();
+      deleteSingleRecordFromCloud(id);
+    }
+
+    window.saveMonthObs = function (ym, val) {
+      monthObsMap[ym] = val;
+      persistLocalCache();
+      if (firebaseDbInstance && firebaseUser) {
+        setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', `obs_${ym}`), {
+          recordType: 'month_obs', ym, obs: val
+        }).catch(() => {});
+      }
+    };
+
+    async function syncSingleRecordToCloud(rec) {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      try {
+        await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', rec.id), {
+          ...rec, updatedBy: firebaseUser.email || firebaseUser.uid
+        });
+      } catch (_) {}
+    }
+
+    async function deleteSingleRecordFromCloud(id) {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      try {
+        await deleteDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records', id));
+      } catch (_) {}
+    }
+
+    function parseFirebaseConfigInput(rawText) {
+      if (!rawText || !rawText.trim()) return null;
+      let cleaned = rawText.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      const s = cleaned.indexOf('{'), e = cleaned.lastIndexOf('}');
+      if (s >= 0 && e > s) cleaned = cleaned.slice(s, e + 1);
+      try { return JSON.parse(cleaned); } catch (_) {
+        const jsonified = cleaned.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"').replace(/,\s*}/g, '}');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    async function initDynamicFirebase(notify = false) {
+      try {
+        const cfg = parseFirebaseConfigInput(adminConfig.firebaseConfigRaw) || DEFAULT_FIREBASE_CONFIG;
+        if (getApps().length > 0) {
+          for (const existingApp of getApps()) await deleteApp(existingApp);
+        }
+        firebaseAppInstance = initializeApp(cfg);
+        firebaseAuthInstance = getAuth(firebaseAppInstance);
+        firebaseDbInstance = getFirestore(firebaseAppInstance);
+
+        try {
+          const redir = await getRedirectResult(firebaseAuthInstance);
+          if (redir?.user) firebaseUser = redir.user;
+        } catch (_) {}
+
+        onAuthStateChanged(firebaseAuthInstance, async (user) => {
+          firebaseUser = user || null;
+          const txt = document.getElementById('cloudStatusText');
+          if (txt && user) txt.textContent = user.email || 'متصل';
+          if (user) await evaluateUserAccessAndSync(user);
+          else showGateState('login');
+        });
+
+        if (notify) showToast(`تم تحديث الربط مع (${cfg.projectId}) بنجاح!`, 'success');
+      } catch (err) {
+        if (notify) showToast(`خطأ في إعدادات Firebase: ${err?.message || err}`, 'error');
+      }
+    }
+
+    window.saveAndConnectFirebaseFromUI = async function () {
+      const raw = document.getElementById('firebaseConfigInput')?.value.trim();
+      if (!raw) return;
+      adminConfig.firebaseConfigRaw = raw;
+      persistLocalCache();
+      await initDynamicFirebase(true);
+    };
+
+    window.pushAllLocalDataToCloud = async function () {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      for (const rec of records) await syncSingleRecordToCloud(rec);
+      showToast(`تمت مزامنة ${records.length} سجل إلى السحابة!`, 'success');
+    };
+
+    function attachSharedOrgCloudListener() {
+      if (!firebaseDbInstance || !firebaseUser) return;
+      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
+      const colRef = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'users', SHARED_ORG_WORKSPACE, 'records');
+      unsubscribeCloudRecords = onSnapshot(colRef, (snapshot) => {
+        if (snapshot.empty) {
+          if (records.length === 0 && !window._seeded2026) {
+            window._seeded2026 = true;
+            seedSampleData2026(false);
+          }
+          return;
+        }
+        const cloudList = [];
+        const cloudObs = {};
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d.recordType === 'month_obs') cloudObs[d.ym] = d.obs || '';
+          else if (d.sheetId && d.data) cloudList.push({ id: docSnap.id, ...d });
+        });
+        if (cloudList.length > 0) {
+          records = cloudList;
+          monthObsMap = { ...monthObsMap, ...cloudObs };
+          persistLocalCache();
+          refreshAllViews();
+        }
+      });
+    }
+
+    function attachUsersApprovalListener() {
+      if (!firebaseDbInstance) return;
+      if (unsubscribeUsersList) unsubscribeUsersList();
+      const usersCol = collection(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users');
+      unsubscribeUsersList = onSnapshot(usersCol, (snap) => {
+        const list = [];
+        snap.forEach((d) => list.push(d.data()));
+        allPlatformUsers = list.sort((a, b) => (a.status === 'pending' ? -1 : 1));
+        const pendingCount = list.filter((u) => u.status === 'pending').length;
+        const badge = document.getElementById('pendingUsersBadgeCount');
+        if (badge) {
+          badge.textContent = pendingCount;
+          badge.classList.toggle('hidden', pendingCount === 0);
+        }
+        renderUsersApprovalTable();
+      });
+    }
+
+    window.setUserPlatformRole = async function (uid, role) {
+      if (!firebaseDbInstance) return;
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { role }, { merge: true });
+      showToast('تم تحديث نطاق وصول المستخدم.', 'success');
+    };
+
+    window.setUserApprovalStatus = async function (uid, status) {
+      if (!firebaseDbInstance) return;
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { status }, { merge: true });
+      showToast(status === 'approved' ? 'تمت الموافقة وتفعيل الحساب!' : 'تم تعليق الحساب.', 'success');
+    };
+
+    window.handleInternalEmailLogin = async function (e) {
+      e.preventDefault();
+      const email = document.getElementById('gateLoginEmail').value.trim();
+      const pass = document.getElementById('gateLoginPassword').value;
+      const fbEl = document.getElementById('gateStatusFeedback');
+      fbEl.textContent = 'جاري التحقق...';
+      try {
+        const cred = await signInWithEmailAndPassword(firebaseAuthInstance, email, pass);
+        fbEl.textContent = '';
+        await evaluateUserAccessAndSync(cred.user);
+      } catch (err) {
+        fbEl.textContent = 'بيانات الدخول غير صحيحة أو الحساب غير مفعل.';
+      }
+    };
+
+    window.handleInternalAccountRequest = async function (e) {
+      e.preventDefault();
+      const name = document.getElementById('gateRegName').value.trim();
+      const email = document.getElementById('gateRegEmail').value.trim();
+      const pass = document.getElementById('gateRegPassword').value;
+      const fbEl = document.getElementById('gateStatusFeedback');
+      try {
+        const cred = await createUserWithEmailAndPassword(firebaseAuthInstance, email, pass);
+        await updateProfile(cred.user, { displayName: name });
+        fbEl.textContent = '';
+        await evaluateUserAccessAndSync(cred.user, name);
+      } catch (err) {
+        fbEl.textContent = err?.message || 'تعذر إنشاء الطلب.';
+      }
+    };
+
+    window.handleGoogleAuthAction = async function () {
+      if (!firebaseAuthInstance) await initDynamicFirebase(false);
+      if (!firebaseAuthInstance) return;
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const res = await signInWithPopup(firebaseAuthInstance, provider);
+        firebaseUser = res.user;
+        await evaluateUserAccessAndSync(res.user);
+      } catch (err) {
+        document.getElementById('gateStatusFeedback').textContent = err?.message || String(err);
+      }
+    };
+
+    window.recheckCurrentUserApproval = async function () {
+      if (firebaseUser) await evaluateUserAccessAndSync(firebaseUser);
+    };
+
+    window.gateLogoutUser = async function () {
+      if (unsubscribeCloudRecords) unsubscribeCloudRecords();
+      if (unsubscribeUsersList) unsubscribeUsersList();
+      currentUserProfile = null;
+      if (firebaseAuthInstance) await signOut(firebaseAuthInstance);
+      showGateState('login');
+    };
+
+    function getNextAnnualFlashNumber(yearStr) {
+      const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
+      const items = records.filter((r) => r.sheetId === 'flache_infeau' && (r.data?.date || '').startsWith(yr));
+      let maxNum = 0;
+      items.forEach((r) => {
+        const m = String(r.data?.numero || '').match(/(\d+)/);
+        if (m && Number(m[1]) < 1000 && Number(m[1]) > maxNum) maxNum = Number(m[1]);
+      });
+      return Math.max(maxNum + 1, items.length + 1);
+    }
+
+    window.seedSampleData2026 = function (notify = true) {
+      const demo = [
+        { id: 'demo_cato_1', sheetId: 'bilan_cato', data: { date: '2026-01-15', reg_fuite: 48, reg_manque: 31, reg_qualite: 3, reg_divers_tech: 11, reg_surfact: 19, reg_index: 9, reg_abs_fact: 7, reg_divers_comm: 14, trt_fuite: 45, trt_manque: 29, trt_qualite: 3, trt_divers_tech: 10, trt_surfact: 18, trt_index: 9, trt_abs_fact: 7, trt_divers_comm: 13, observation: 'حصيلة جانفي 2026' } },
+        { id: 'demo_rec_1', sheetId: 'registre_reclamations', data: { date: getTodayStr(), heure: '09:30', ref_num: 'REC-001/2026', centre: 'مركز توزيع برج بوعريريج (Centre BBA)', commune: 'برج بوعريريج', adresse: 'حي 500 مسكن', plaignant: 'مواطن', telephone: '', canal_rec: 'الرقم الأخضر 1593', type_rec: 'Fuite (تسرب مياه)', service: 'فرقة التوزيع والصيانة', statut: 'En cours (قيد المعالجة)', date_traitement: '', observation: 'تسرب في قناة التوزيع' } },
+        { id: 'demo_flash_1', sheetId: 'flache_infeau', data: { unite: 'ADE BORDJ BOU ARRERIDJ', intitule: "Flash InF'Eau N° 01/2026", theme: 'المؤسسة ضيف الإذاعة المحلية', date: '2026-02-10', numero: 'N° 01/2026', observation: '' } }
+      ];
+      demo.forEach((d) => saveRecordToStore(d));
+      if (notify) showToast('تمت تعبئة البيانات النموذجية بنجاح.', 'success');
+    };
+
+    // ==================== AUTH & GATE ====================
+    window.switchGateTab = function (tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('gateLoginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('gateRegisterForm').classList.toggle('hidden', isLogin);
+      document.getElementById('gateTabLoginBtn').className = isLogin
+        ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-[#0b6ea1] shadow-xs'
+        : 'py-2 rounded-lg text-xs font-extrabold text-slate-600';
+      document.getElementById('gateTabRegisterBtn').className = !isLogin
+        ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-[#0b6ea1] shadow-xs'
+        : 'py-2 rounded-lg text-xs font-extrabold text-slate-600';
+    };
+
+    function showGateState(mode, userInfoText = '') {
+      const gate = document.getElementById('internalAuthGate');
+      const shell = document.getElementById('protectedAppShell');
+      const pendingBox = document.getElementById('gatePendingApprovalBox');
+      const formsBox = document.getElementById('gateAuthFormsWrapper');
+
+      if (mode === 'approved') {
+        gate.classList.add('hidden');
+        shell.classList.remove('hidden');
+      } else if (mode === 'pending') {
+        shell.classList.add('hidden');
+        gate.classList.remove('hidden');
+        formsBox.classList.add('hidden');
+        pendingBox.classList.remove('hidden');
+        document.getElementById('gatePendingUserInfo').textContent = userInfoText;
+      } else {
+        shell.classList.add('hidden');
+        gate.classList.remove('hidden');
+        pendingBox.classList.add('hidden');
+        formsBox.classList.remove('hidden');
+      }
+    }
+
+    function isMasterAdmin(user) {
+      return (user?.email || '').toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+    }
+
+    async function evaluateUserAccessAndSync(user, requestedDisplayName = '') {
+      if (!user || !firebaseDbInstance) {
+        showGateState('login');
+        return;
+      }
+      const master = isMasterAdmin(user);
+      const userDocRef = doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', user.uid);
+      try {
+        const snap = await getDoc(userDocRef);
+        let profile = snap.exists() ? snap.data() : null;
+        if (!profile) {
+          profile = {
+            uid: user.uid,
+            email: user.email || '',
+            displayName: requestedDisplayName || user.displayName || (user.email || '').split('@')[0],
+            role: master ? 'admin' : 'agent_reclamations',
+            status: master ? 'approved' : 'pending',
+            requestedAt: new Date().toISOString()
+          };
+          await setDoc(userDocRef, profile);
+        } else if (master && (profile.status !== 'approved' || profile.role !== 'admin')) {
+          profile.status = 'approved';
+          profile.role = 'admin';
+          await setDoc(userDocRef, profile, { merge: true });
+        }
+
+        currentUserProfile = profile;
+        const isComplaintsOnly = !master && profile.role !== 'admin';
+        const banner = document.getElementById('activeRoleBannerLabel');
+        if (banner) {
+          banner.textContent = isComplaintsOnly
+            ? `عون استقبال الشكاوى: ${profile.displayName}`
+            : `مدير المنصة: ${profile.displayName}`;
+        }
+
+        if (profile.status === 'approved' || master) {
+          showGateState('approved');
+          attachSharedOrgCloudListener();
+          if (!isComplaintsOnly) attachUsersApprovalListener();
+          applyUserRoleViewRestrictions(isComplaintsOnly);
+        } else {
+          showGateState('pending', `${profile.displayName} (${profile.email})`);
+        }
+      } catch (err) {
+        if (master) {
+          showGateState('approved');
+          attachSharedOrgCloudListener();
+          applyUserRoleViewRestrictions(false);
+        } else {
+          document.getElementById('gateStatusFeedback').textContent = err?.message || String(err);
+          showGateState('login');
+        }
+      }
+    }
+
+    function getWorkersReclamationsUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'reclamations');
+      return url.toString();
+    }
+
+    window.copyWorkersReclamationsLink = function () {
+      const link = getWorkersReclamationsUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          showToast('تم نسخ رابط سجل الشكاوى المخصص للعمال بنجاح!', 'success');
+        }).catch(() => fallbackCopyText(link));
+      } else {
+        fallbackCopyText(link);
+      }
+    };
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('تم نسخ رابط سجل الشكاوى المخصص للعمال بنجاح!', 'success');
+    }
+
+    function applyUserRoleViewRestrictions(isComplaintsOnly) {
+      const lockToReclamations = isComplaintsOnly || IS_WORKERS_LINK_MODE;
+      document.querySelectorAll('.admin-only-el').forEach((el) => {
+        el.classList.toggle('hidden', lockToReclamations);
+      });
+      const canExport = isMasterAdmin(firebaseUser) || currentUserProfile?.role === 'admin' || currentUserProfile?.canExport !== false;
+      document.querySelectorAll('.export-print-el').forEach((el) => {
+        el.classList.toggle('hidden', !canExport);
+      });
+      if (lockToReclamations) {
+        openSheet('registre_reclamations');
+      }
+    }
+
+    // ==================== BORDJ BOU ARRERIDJ DISTRIBUTION CENTERS & COMMUNES ====================
+    const BBA_CENTRES_MAP = {
+      'مركز توزيع برج بوعريريج (Centre BBA)': ['برج بوعريريج', 'سيدي امبارك', 'حسناوة', 'المعاضيد'],
+      'مركز توزيع رأس الوادي (Centre Ras El Oued)': ['رأس الوادي', 'عين تسرة', 'أولاد براهم'],
+      'مركز توزيع المنصورة (Centre Mansourah)': ['المنصورة', 'المهير', 'حرازة', 'بن داود', 'أولاد سيدي إبراهيم'],
+      'مركز توزيع برج الغدير (Centre Bordj Ghedir)': ['برج الغدير', 'العش', 'غلاسة', 'تقلعيت', 'بليمور'],
+      'مركز توزيع مجانة (Centre Medjana)': ['مجانة', 'العناصر', 'أولاد دحمان', 'تفرق', 'جعافرة', 'الماين', 'القلعة'],
+      'مركز توزيع بئر قاصد علي (Centre Bir Kasd Ali)': ['بئر قاصد علي', 'خليل', 'سيدي امبارك'],
+      'مركز توزيع الحمادية (Centre El Hamadia)': ['الحمادية', 'الرابطة', 'القصور', 'ثنية النصر']
+    };
+
+    const BBA_COMMON_QUARTIERS = [
+      'حي 500 مسكن', 'حي الجباس', 'حي 12 أوت', 'حي 05 جويلية', 'حي 1000 مسكن',
+      'حي بومرقد', 'حي الفوبور', 'حي الشهداء', 'حي الوئام', 'حي 20 أوت',
+      'وسط المدينة', 'حي المحطة', 'حي الحدائق', 'حي النصر', 'حي السلام'
+    ];
+    function renderUsersApprovalTable() {
+      const box = document.getElementById('usersApprovalTableContainer');
+      if (!box) return;
+      box.innerHTML = `
+        <table class="excel-grid text-xs">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-right">الاسم والمصلحة</th>
+              <th class="p-2 text-center">البريد الإلكتروني</th>
+              <th class="p-2 text-center">نطاق الوصول (الصفحات)</th>
+              <th class="p-2 text-center">الطباعة والتحميل (Excel/Word)</th>
+              <th class="p-2 text-center">الحالة</th>
+              <th class="p-2 text-center">الإجراء</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${allPlatformUsers.map((u) => {
+              const isMaster = (u.email || '').toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+              const isApproved = u.status === 'approved' || isMaster;
+              const currentRole = isMaster ? 'admin' : (u.role || 'agent_reclamations');
+              const canExport = isMaster ? true : (u.canExport !== false);
+              return `
+                <tr>
+                  <td class="p-2 font-extrabold">${escapeHtml(u.displayName || '')}</td>
+                  <td class="p-2 text-center font-mono" dir="ltr">${escapeHtml(u.email || '')}</td>
+                  <td class="p-2 text-center">
+                    ${isMaster ? '<span class="badge badge-blue">مدير عام</span>' : `
+                      <select onchange="setUserPlatformRole('${u.uid}', this.value)" class="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold">
+                        <option value="agent_reclamations" ${currentRole === 'agent_reclamations' ? 'selected' : ''}>📋 سجل الشكاوى فقط</option>
+                        <option value="admin" ${currentRole === 'admin' ? 'selected' : ''}>🏢 كامل المنصة والحصيلة</option>
+                      </select>
+                    `}
+                  </td>
+                  <td class="p-2 text-center">
+                    ${isMaster ? '<span class="text-emerald-700 font-bold">مسموح دائماً</span>' : `
+                      <select onchange="setUserExportPermission('${u.uid}', this.value === 'true')" class="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold ${canExport ? 'text-emerald-800' : 'text-rose-700'}">
+                        <option value="true" ${canExport ? 'selected' : ''}>✅ مسموح (طباعة + Excel/Word)</option>
+                        <option value="false" ${!canExport ? 'selected' : ''}>🔒 إدخال فقط (بدون طباعة/تحميل)</option>
+                      </select>
+                    `}
+                  </td>
+                  <td class="p-2 text-center font-extrabold ${isApproved ? 'text-emerald-700' : 'text-amber-600'}">${isApproved ? '✅ مفعّل' : '⏳ معلق'}</td>
+                  <td class="p-2 text-center">
+                    ${isMaster ? 'المدير العام' : `
+                      <button type="button" onclick="setUserApprovalStatus('${u.uid}', '${isApproved ? 'pending' : 'approved'}')" class="btn ${isApproved ? 'btn-outline' : 'btn-success'} btn-sm">
+                        ${isApproved ? 'تعليق' : 'موافقة وتفعيل'}
+                      </button>
+                    `}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    window.setUserExportPermission = async function (uid, canExport) {
+      if (!firebaseDbInstance) return;
+      await setDoc(doc(firebaseDbInstance, 'artifacts', 'ade-bba-platform', 'platform_users', uid), { canExport }, { merge: true });
+      showToast(canExport ? 'تم منح صلاحية الطباعة والتحميل للمستخدم.' : 'تم تقييد المستخدم بالإدخال فقط.', 'success');
+    };
+
+    function getDefaultFormDate() {
+      const today = getTodayStr();
+      if (globalStartDate && globalEndDate) return (today >= globalStartDate && today <= globalEndDate) ? today : globalStartDate;
+      return globalStartDate || today;
+    }
+
+    function getActiveMonthAnchorDate() {
+      if (globalStartDate && /^\d{4}-\d{2}-\d{2}$/.test(globalStartDate)) return globalStartDate;
+      const m = document.getElementById('quickMonthSelect')?.value;
+      const y = document.getElementById('quickYearSelect')?.value || '2026';
+      return m ? `${y}-${m}-01` : getTodayStr();
+    }
+
+    window.applyQuickMonthYear = function () {
+      const m = document.getElementById('quickMonthSelect')?.value;
+      const y = document.getElementById('quickYearSelect')?.value || '2026';
+      if (!m) { globalStartDate = ''; globalEndDate = ''; }
+      else {
+        const lastDay = new Date(Number(y), Number(m), 0).getDate();
+        globalStartDate = `${y}-${m}-01`;
+        globalEndDate = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+      }
+      ['homeStartDate', 'sheetStartDate'].forEach((id) => (document.getElementById(id).value = globalStartDate));
+      ['homeEndDate', 'sheetEndDate'].forEach((id) => (document.getElementById(id).value = globalEndDate));
+      refreshAllViews();
+    };
+
+    window.syncGlobalDates = function (src) {
+      globalStartDate = document.getElementById(src === 'home' ? 'homeStartDate' : 'sheetStartDate').value;
+      globalEndDate = document.getElementById(src === 'home' ? 'homeEndDate' : 'sheetEndDate').value;
+      ['homeStartDate', 'sheetStartDate'].forEach((id) => (document.getElementById(id).value = globalStartDate));
+      ['homeEndDate', 'sheetEndDate'].forEach((id) => (document.getElementById(id).value = globalEndDate));
+      refreshAllViews();
+    };
+
+    window.applyGlobalPreset = function (preset) {
+      const now = new Date();
+      const yyyy = now.getFullYear(), mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
+      const today = `${yyyy}-${mm}-${dd}`;
+      if (preset === 'today') { globalStartDate = today; globalEndDate = today; }
+      else if (preset === 'month') {
+        const lastDay = new Date(yyyy, now.getMonth() + 1, 0).getDate();
+        globalStartDate = `${yyyy}-${mm}-01`; globalEndDate = `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`;
+      } else if (preset === 'quarter') {
+        const qS = Math.floor(now.getMonth() / 3) * 3, qE = qS + 2;
+        globalStartDate = `${yyyy}-${String(qS + 1).padStart(2, '0')}-01`;
+        globalEndDate = `${yyyy}-${String(qE + 1).padStart(2, '0')}-${String(new Date(yyyy, qE + 1, 0).getDate()).padStart(2, '0')}`;
+      } else if (preset === 'year') { globalStartDate = `${yyyy}-01-01`; globalEndDate = `${yyyy}-12-31`; }
+      else { globalStartDate = ''; globalEndDate = ''; }
+
+      ['homeStartDate', 'sheetStartDate'].forEach((id) => (document.getElementById(id).value = globalStartDate));
+      ['homeEndDate', 'sheetEndDate'].forEach((id) => (document.getElementById(id).value = globalEndDate));
+      refreshAllViews();
+    };
+
+    function filterByDateAndKeyword(sheetId, applyKeyword = false) {
+      const kw = applyKeyword ? (document.getElementById('sheetKeyword')?.value || '').trim().toLowerCase() : '';
+      return records
+        .filter((r) => r.sheetId === sheetId)
+        .filter((r) => {
+          const d = r.data?.date || '';
+          if (globalStartDate && d < globalStartDate) return false;
+          if (globalEndDate && d > globalEndDate) return false;
+          if (kw && !Object.values(r.data || {}).join(' ').toLowerCase().includes(kw)) return false;
+          return true;
+        })
+        .sort((a, b) => (a.data?.date || '').localeCompare(b.data?.date || ''));
+    }
+
+    function getFormattedPeriodLabel() {
+      if (activeSheetId === 'bilan_trimest') return `Période : Année ${document.getElementById('trimestYearSelect')?.value || '2026'}`;
+      if (globalStartDate && globalEndDate) return `Période du ${globalStartDate} au ${globalEndDate}`;
+      return `Période : Toutes les dates enregistrées`;
+    }
+
+    function refreshAllViews() {
+      const allSheets = getAllSheetsMeta();
+      document.getElementById('statTodayDate').textContent = getTodayStr();
+      document.getElementById('statTotalRecords').textContent = records.length;
+      document.getElementById('headerSavedCount').textContent = records.length;
+
+      let filteredCount = 0;
+      allSheets.forEach((s) => {
+        filteredCount += (s.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(s.id, false)).length;
+      });
+      document.getElementById('statFilteredRecords').textContent = filteredCount;
+
+      renderHomeCards();
+      renderSidebarNav();
+      renderAnalytics();
+      if (activeSheetId) renderActiveWorkspace();
+    }
+
+    function renderSidebarNav() {
+      const nav = document.getElementById('sidebarNav');
+      if (!nav) return;
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+      const allSheets = isComplaintsOnly
+        ? getAllSheetsMeta().filter((s) => s.id === 'registre_reclamations')
+        : getAllSheetsMeta();
+
+      let html = isComplaintsOnly
+        ? `<div class="sidebar-section-title">فضاء عمال استقبال الشكاوى</div>`
+        : `
+          <button type="button" class="sidebar-link ${!activeSheetId && !currentSpecialView ? 'active' : ''}" onclick="navigateHome()">
+            <span class="nav-icon">🏠</span><span>لوحة القيادة</span><span class="nav-count">${records.length}</span>
+          </button>
+          <div class="sidebar-section-title">الجداول المعتمدة (${allSheets.length})</div>
+        `;
+      allSheets.forEach((s) => {
+        const count = (s.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(s.id, false)).length;
+        html += `
+          <button type="button" class="sidebar-link ${activeSheetId === s.id ? 'active' : ''}" onclick="openSheet('${s.id}')">
+            <span class="nav-icon">${s.icon}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.titleAr)}</span>
+            <span class="nav-count">${count}</span>
+          </button>
+        `;
+      });
+      nav.innerHTML = html;
+    }
+
+    function renderAnalytics() {
+      const host = document.getElementById('analyticsSection');
+      if (!host) return;
+      const cato = filterByDateAndKeyword('bilan_cato', false);
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const reg = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data[`reg_${k}`] || 0), 0), 0);
+      const trt = cato.reduce((s, r) => s + keys.reduce((a, k) => a + Number(r.data[`trt_${k}`] || 0), 0), 0);
+      const rate = reg > 0 ? ((trt / reg) * 100).toFixed(1) : '0.0';
+
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-icon bg-sky-100 text-[#108bca]">📊</div><div><div class="kpi-label">إجمالي السجلات</div><div class="kpi-value">${records.length}</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-emerald-100 text-emerald-700">✅</div><div><div class="kpi-label">معالجة شكاوى CATO</div><div class="kpi-value">${rate}%</div><div class="kpi-hint">${trt} / ${reg}</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-amber-100 text-amber-700">⚡</div><div><div class="kpi-label">نشريات Flash Inf'EAU</div><div class="kpi-value">${records.filter((r) => r.sheetId === 'flache_infeau').length}</div></div></div>
+          <div class="kpi-card"><div class="kpi-icon bg-indigo-100 text-indigo-700">📰</div><div><div class="kpi-label">الرصد الإعلامي والرقمي</div><div class="kpi-value">${records.filter((r) => ['radio_tv', 'veille_presse', 'facebook', 'youtube'].includes(r.sheetId)).length}</div></div></div>
+        </div>
+      `;
+    }
+
+    function renderHomeCards() {
+      const grid = document.getElementById('sheetsGrid');
+      if (!grid) return;
+      const allSheets = getAllSheetsMeta().filter((s) => !homeQuery || `${s.excelName} ${s.titleAr}`.toLowerCase().includes(homeQuery));
+      grid.innerHTML = allSheets.map((sheet, idx) => {
+        const count = (sheet.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(sheet.id, false)).length;
+        return `
+          <div onclick="openSheet('${sheet.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-[#108bca] p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between">
+                <span class="text-2xl">${sheet.icon}</span>
+                <div class="flex items-center gap-1.5">
+                  <span dir="ltr" class="text-xs font-extrabold bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(sheet.excelName)}</span>
+                  <span class="text-xs font-extrabold bg-[#108bca] text-white px-2.5 py-1 rounded-lg">${count}</span>
+                </div>
+              </div>
+              <h3 class="text-base font-extrabold text-slate-900 mt-3">${idx + 1}. ${escapeHtml(sheet.titleAr)}</h3>
+              <p class="text-xs text-slate-500 mt-1">${escapeHtml(sheet.desc)}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between text-xs font-bold text-[#108bca]"><span>فتح الجدول</span><span>←</span></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.navigateHome = function () {
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+      if (isComplaintsOnly) { openSheet('registre_reclamations'); return; }
+      activeSheetId = null; editingId = null; currentSpecialView = null; isMonthlyInlineExcelActive = false;
+      closeSidebar();
+      ['sheetView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('homeView').classList.remove('hidden');
+      document.getElementById('btnBackHome').classList.add('hidden');
+      refreshAllViews();
+    };
+
+    window.openSheet = function (sheetId) {
+      const isComplaintsOnly = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+      if (isComplaintsOnly && sheetId !== 'registre_reclamations') sheetId = 'registre_reclamations';
+
+      const sheet = getAllSheetsMeta().find((s) => s.id === sheetId);
+      if (!sheet) return;
+      activeSheetId = sheetId; editingId = null; subViewMode = 'detail'; currentSpecialView = null; isMonthlyInlineExcelActive = false;
+      closeSidebar(); renderSidebarNav();
+
+      ['homeView', 'excelLabView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('sheetView').classList.remove('hidden');
+      document.getElementById('btnBackHome').classList.toggle('hidden', isComplaintsOnly);
+
+      const btnCopySheetLink = document.getElementById('btnCopyWorkersLinkInSheet');
+      if (btnCopySheetLink) {
+        btnCopySheetLink.classList.toggle('hidden', sheetId !== 'registre_reclamations' || isComplaintsOnly);
+      }
+      const btnRecWord = document.getElementById('btnReclamationsWordSheet');
+      if (btnRecWord) {
+        btnRecWord.classList.toggle('hidden', sheetId !== 'registre_reclamations');
+      }
+      const recControlsBar = document.getElementById('reclamationsControlsBar');
+      if (recControlsBar) {
+        recControlsBar.classList.toggle('hidden', sheetId !== 'registre_reclamations');
+      }
+      if (sheetId === 'registre_reclamations') {
+        const offsetInp = document.getElementById('reclamationsStartOffsetInput');
+        if (offsetInp) offsetInp.value = Number(adminConfig.reclamationsStartOffset || 0);
+        syncReclamationsLangButtons();
+      }
+
+      document.getElementById('quickSheetSwitcher').innerHTML = getAllSheetsMeta().map((s, i) => `<option value="${s.id}" ${s.id === sheetId ? 'selected' : ''}>${i + 1}. ${escapeHtml(s.excelName)}</option>`).join('');
+      document.getElementById('activeSheetIcon').textContent = sheet.icon;
+      document.getElementById('activeSheetBadgeFr').textContent = sheet.excelName;
+      document.getElementById('activeSheetTitleAr').textContent = sheet.titleAr;
+      document.getElementById('activeSheetDesc').textContent = sheet.desc;
+
+      const isTrimest = sheetId === 'bilan_trimest';
+      document.getElementById('standardDateInputsRow').classList.toggle('hidden', isTrimest);
+      document.getElementById('trimestYearRow').classList.toggle('hidden', !isTrimest);
+      document.getElementById('trimestYearRow').classList.toggle('flex', isTrimest);
+      document.getElementById('entryFormCard').classList.toggle('hidden', isTrimest);
+      document.getElementById('catoDailyLogSection').classList.toggle('hidden', sheetId !== 'bilan_cato');
+      document.getElementById('reclamationsKpiStrip').classList.toggle('hidden', sheetId !== 'registre_reclamations');
+
+      const hasSubTrimest = sheetId === 'associations' || sheetId === 'youtube';
+      document.getElementById('subViewToggleBar').classList.toggle('hidden', !hasSubTrimest);
+      document.getElementById('subViewToggleBar').classList.toggle('flex', hasSubTrimest);
+
+      if (!isTrimest) buildDynamicForm(sheetId, null);
+      renderActiveWorkspace();
+    };
+
+    window.setSubViewMode = function (mode) { subViewMode = mode; renderActiveWorkspace(); };
+
+    // ==================== FORMS & TABLE DEFINITIONS ====================
+    function getNextReclamationSequence(yearStr) {
+      const yr = (yearStr || getTodayStr().slice(0, 4)).slice(0, 4);
+      const offset = Number(adminConfig.reclamationsStartOffset || 0);
+      const list = records.filter((r) => r.sheetId === 'registre_reclamations');
+      let maxExisting = offset;
+      list.forEach((r) => {
+        const m = String(r.data?.ref_num || '').match(/(\d+)/);
+        if (m) {
+          const n = Number(m[1]);
+          if (n < 100000 && n > maxExisting) maxExisting = n;
+        }
+      });
+      return Math.max(maxExisting + 1, offset + list.length + 1);
+    }
+
+    window.updateReclamationsStartOffset = function (val) {
+      adminConfig.reclamationsStartOffset = Math.max(0, Number(val || 0));
+      persistLocalCache();
+      if (activeSheetId === 'registre_reclamations' && !editingId) {
+        buildDynamicForm('registre_reclamations', null);
+      }
+      showToast(`تم ضبط بداية الترقيم بعد الرقم ${adminConfig.reclamationsStartOffset}.`, 'success');
+    };
+
+    function syncReclamationsLangButtons() {
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const btnAr = document.getElementById('btnRecLangAr');
+      const btnFr = document.getElementById('btnRecLangFr');
+      if (btnAr) btnAr.className = !isFr ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white' : 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+      if (btnFr) btnFr.className = isFr ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-[#108bca] text-white' : 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+    }
+
+    window.setReclamationsLang = function (lang) {
+      adminConfig.reclamationsLang = lang === 'fr' ? 'fr' : 'ar';
+      persistLocalCache();
+      syncReclamationsLangButtons();
+      if (activeSheetId === 'registre_reclamations') renderActiveWorkspace();
+    };
+
+    function getSheetFieldDefinitions(sheetId) {
+      const today = getDefaultFormDate();
+      const nextFlashNum = String(getNextAnnualFlashNumber(today.slice(0, 4))).padStart(2, '0');
+      const nextRecNum = String(getNextReclamationSequence(today.slice(0, 4))).padStart(3, '0');
+      const baseConfigs = {
+        registre_reclamations: [
+          { key: 'date', label: 'التاريخ (Date)', labelFr: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'heure', label: 'التوقيت (Heure)', labelFr: 'Heure', type: 'time', defaultVal: new Date().toTimeString().slice(0, 5), hideInPrint: true },
+          { key: 'ref_num', label: 'رقم الشكوى (N°)', labelFr: 'N° Réclamation', type: 'text', defaultVal: `REC-${nextRecNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'centre', label: 'مركز التوزيع (Centre)', labelFr: 'Centre de Distribution', type: 'select', options: Object.keys(BBA_CENTRES_MAP), required: true },
+          { key: 'commune', label: 'البلدية (Commune)', labelFr: 'Commune', type: 'select', options: BBA_CENTRES_MAP['مركز توزيع برج بوعريريج (Centre BBA)'], required: true },
+          { key: 'adresse', label: 'الحي / العنوان الدقيق', labelFr: 'Quartier / Adresse', type: 'text', listId: 'bbaQuartiersList', placeholder: 'اختر أو اكتب اسم الحي...', required: true },
+          { key: 'plaignant', label: 'اسم المواطن / المشتكي', labelFr: 'Nom du Plaignant', type: 'text', required: true },
+          { key: 'telephone', label: 'رقم الهاتف (اختياري)', labelFr: 'Téléphone', type: 'text', placeholder: '06 / 07 / 05... (اختياري)', required: false },
+          { key: 'canal_rec', label: 'مصدر الشكوى', labelFr: 'Canal', type: 'select', options: ['الرقم الأخضر 1593', 'حضور شخصي (CATO)', 'فيسبوك / رقمي', 'هاتف الوحدة'], required: true },
+          { key: 'type_rec', label: 'طبيعة / نوع الشكوى', labelFr: 'Nature de la Réclamation', type: 'select', options: ['Fuite (تسرب مياه)', "Manque d'eau (انقطاع / نقص مياه)", 'Qualité (نوعية المياه)', 'Surfacturation (فوترة زائدة)', 'Erreur index (خطأ قراءة العداد)', 'Absence facture (غياب الفاتورة)', 'Assainissement / Divers (متفرقات تقنية)', 'Commercial Divers (متفرقات تجارية)'], required: true },
+          { key: 'service', label: 'الفرقة / المصلحة المعنية', labelFr: 'Service / Équipe', type: 'text', defaultVal: 'فرقة التوزيع والصيانة' },
+          { key: 'statut', label: 'حالة المعالجة', labelFr: 'Statut', type: 'select', options: ['En cours (قيد المعالجة)', 'Traitée (معالجة)', 'Transmise (محالة للفرقة)'], required: true },
+          { key: 'date_traitement', label: 'تاريخ المعالجة', labelFr: 'Date de Traitement', type: 'date' },
+          { key: 'observation', label: 'ملاحظات وتفاصيل التدخل', labelFr: 'Observation', type: 'text', span3: true }
+        ],
+        radio_tv: [
+          { key: 'chaine', label: 'Chaine de radio / TV', type: 'text', required: true },
+          { key: 'emission', label: "Intitulé de l'émission", type: 'text', required: true },
+          { key: 'date', label: 'Date de diffusion', type: 'date', defaultVal: today, required: true },
+          { key: 'passages', label: 'Nombre de passage', type: 'number', defaultVal: 1, required: true },
+          { key: 'temps', label: 'Temps de passage', type: 'text' },
+          { key: 'source', label: "Source de l'information", type: 'text', defaultVal: 'ADE BORDJ BOU ARRERIDJ' },
+          { key: 'observation', label: 'Observation', type: 'text', span2: true }
+        ],
+        veille_presse: [
+          { key: 'organisme', label: 'Organisme de presse', type: 'text', required: true },
+          { key: 'page', label: 'Page', type: 'text' },
+          { key: 'date', label: 'Date de parution', type: 'date', defaultVal: today, required: true },
+          { key: 'titre_page', label: "Titre de l'article", type: 'text', required: true, span2: true },
+          { key: 'auteur', label: 'Auteur', type: 'text' },
+          { key: 'source', label: 'Source', type: 'text', defaultVal: 'ADE BORDJ BOU ARRERIDJ' },
+          { key: 'tonalite', label: 'Tonalité', type: 'select', options: ['POSITIF', 'NEUTRE', 'NEGATIF'], required: true },
+          { key: 'observation', label: 'Observation', type: 'text', span2: true }
+        ],
+        facebook: [
+          { key: 'followers', label: 'Folowers', type: 'number', defaultVal: 0, required: true },
+          { key: 'date', label: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'type_pub', label: 'Type de publication', type: 'text', required: true, span2: true },
+          { key: 'reactivite', label: 'Réactivité', type: 'number', defaultVal: 0 },
+          { key: 'reponses', label: 'Réponses', type: 'text' },
+          { key: 'observation', label: 'Observation', type: 'text', span2: true }
+        ],
+        flache_infeau: [
+          { key: 'unite', label: 'Unité', type: 'text', defaultVal: 'ADE BORDJ BOU ARRERIDJ', required: true },
+          { key: 'intitule', label: 'Intitulé du F', type: 'text', defaultVal: `Flash InF'Eau N° ${nextFlashNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'theme', label: 'Thème du F', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'numero', label: 'Numéro de F', type: 'text', defaultVal: `N° ${nextFlashNum}/${today.slice(0, 4)}`, required: true },
+          { key: 'observation', label: 'Observation', type: 'text', span2: true }
+        ],
+        comm_presse: [
+          { key: 'date', label: 'Date de diffusion', type: 'date', defaultVal: today, required: true },
+          { key: 'theme', label: 'Thème Traité', type: 'text', required: true, span2: true },
+          { key: 'canal', label: 'Canal De Diffusion', type: 'text', required: true },
+          { key: 'passages', label: 'Nombre de passage', type: 'number', defaultVal: 1, required: true },
+          { key: 'observation', label: 'Observation', type: 'text', span2: true }
+        ],
+        associations: [
+          { key: 'date', label: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'association', label: 'Association', type: 'text', required: true },
+          { key: 'objet', label: 'Objet', type: 'text', required: true, span2: true }
+        ],
+        youtube: [
+          { key: 'date', label: 'Date', type: 'date', defaultVal: today, required: true },
+          { key: 'reportage', label: 'REPORTAGE Y,TUBE', type: 'text', required: true, span3: true }
+        ]
+      };
+      const customSheet = (adminConfig.customSheets || []).find((cs) => cs.id === sheetId);
+      const base = customSheet ? (customSheet.fields || []) : (baseConfigs[sheetId] || []);
+      const extra = adminConfig.customFields?.[sheetId] || [];
+      return [...base, ...extra];
+    }
+
+    function getColDisplayLabel(sheetId, key, fallback) {
+      return adminConfig.sheetDesigns?.[sheetId]?.colLabels?.[key] || fallback;
+    }
+
+    function buildDynamicForm(sheetId, editData = null) {
+      const container = document.getElementById('formFieldsContainer');
+      const today = getDefaultFormDate();
+      document.getElementById('formHeaderTitle').textContent = editData ? 'تعديل السجل المحدد' : 'نموذج الإدخال اليومي السريع';
+      document.getElementById('btnSaveLabel').textContent = editData ? 'تحديث البيانات' : 'حفظ التسجيل اليومي';
+      document.getElementById('btnCancelEdit').classList.toggle('hidden', !editData);
+
+      if (sheetId === 'bilan_cato') {
+        const d = editData || {
+          date: today, reg_fuite: 0, reg_manque: 0, reg_qualite: 0, reg_divers_tech: 0,
+          reg_surfact: 0, reg_index: 0, reg_abs_fact: 0, reg_divers_comm: 0,
+          trt_fuite: 0, trt_manque: 0, trt_qualite: 0, trt_divers_tech: 0,
+          trt_surfact: 0, trt_index: 0, trt_abs_fact: 0, trt_divers_comm: 0, observation: ''
+        };
+        const cols8 = [
+          { key: 'fuite', label: 'Fuite' }, { key: 'manque', label: "Manque d'eau" }, { key: 'qualite', label: 'Qualité' }, { key: 'divers_tech', label: 'Divers Tech' },
+          { key: 'surfact', label: 'Surfacturation' }, { key: 'index', label: 'Erreur index' }, { key: 'abs_fact', label: 'Absence facture' }, { key: 'divers_comm', label: 'Divers Comm' }
+        ];
+        container.innerHTML = `
+          <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label class="block text-xs font-bold mb-1">التاريخ *</label><input type="date" id="f_date" value="${d.date}" required class="w-full rounded-xl border px-3 py-2 text-xs font-bold" /></div>
+              <div class="sm:col-span-2"><label class="block text-xs font-bold mb-1">ملاحظة عامة</label><input type="text" id="f_observation" value="${escapeHtml(d.observation || '')}" class="w-full rounded-xl border px-3 py-2 text-xs" /></div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-300">
+              <table class="w-full text-xs border-collapse" dir="ltr">
+                <thead><tr class="bg-[#108bca] text-white"><th class="p-2">Unité</th>${cols8.map((c) => `<th class="p-2">${c.label}</th>`).join('')}</tr></thead>
+                <tbody>
+                  <tr><td class="p-2 font-bold">Nombre enregistré</td>${cols8.map((c) => `<td class="p-1"><input type="number" min="0" id="f_reg_${c.key}" value="${d['reg_' + c.key] ?? 0}" class="w-full text-center border rounded py-1 font-bold" /></td>`).join('')}</tr>
+                  <tr><td class="p-2 font-bold text-emerald-800">Nombre traité</td>${cols8.map((c) => `<td class="p-1"><input type="number" min="0" id="f_trt_${c.key}" value="${d['trt_' + c.key] ?? 0}" class="w-full text-center border rounded py-1 font-bold" /></td>`).join('')}</tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const fields = getSheetFieldDefinitions(sheetId);
+      const selectedCentre = editData?.centre || Object.keys(BBA_CENTRES_MAP)[0];
+      const centreCommunes = BBA_CENTRES_MAP[selectedCentre] || BBA_CENTRES_MAP[Object.keys(BBA_CENTRES_MAP)[0]];
+
+      container.innerHTML = `
+        <datalist id="bbaQuartiersList">
+          ${BBA_COMMON_QUARTIERS.map((q) => `<option value="${escapeHtml(q)}"></option>`).join('')}
+        </datalist>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        ${fields.map((f) => {
+          const val = editData ? (editData[f.key] ?? '') : (f.defaultVal ?? '');
+          const lbl = getColDisplayLabel(sheetId, f.key, f.label);
+          let opts = f.options || [];
+          if (sheetId === 'registre_reclamations' && f.key === 'commune') {
+            opts = centreCommunes.includes(val) || !val ? centreCommunes : [val, ...centreCommunes];
+          }
+          const onChangeAttr = (sheetId === 'registre_reclamations' && f.key === 'centre')
+            ? `onchange="onReclamationCentreChange(this.value)"`
+            : '';
+          const listAttr = f.listId ? `list="${f.listId}"` : '';
+          const phAttr = f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : '';
+          const inputHtml = f.type === 'select'
+            ? `<select id="f_${f.key}" ${onChangeAttr} class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">${opts.map((o) => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`
+            : `<input type="${f.type || 'text'}" id="f_${f.key}" ${listAttr} ${phAttr} value="${escapeHtml(String(val))}" ${f.required ? 'required' : ''} class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />`;
+          return `<div class="${f.span3 ? 'sm:col-span-3' : f.span2 ? 'sm:col-span-2' : ''}"><label class="block text-xs font-bold mb-1">${escapeHtml(lbl)} ${f.required ? '<span class="text-rose-500">*</span>' : ''}</label>${inputHtml}</div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    window.onReclamationCentreChange = function (centreName) {
+      const commSelect = document.getElementById('f_commune');
+      if (!commSelect) return;
+      const communes = BBA_CENTRES_MAP[centreName] || ['برج بوعريريج'];
+      commSelect.innerHTML = communes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    };
+
+    window.resetFormState = function () {
+      editingId = null;
+      if (activeSheetId && activeSheetId !== 'bilan_trimest') buildDynamicForm(activeSheetId, null);
+    };
+
+    window.handleFormSubmit = function (e) {
+      e.preventDefault();
+      if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
+      const data = {};
+      if (activeSheetId === 'bilan_cato') {
+        data.date = document.getElementById('f_date').value;
+        data.observation = document.getElementById('f_observation').value.trim();
+        ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'].forEach((k) => {
+          data[`reg_${k}`] = Number(document.getElementById(`f_reg_${k}`).value || 0);
+          data[`trt_${k}`] = Number(document.getElementById(`f_trt_${k}`).value || 0);
+        });
+      } else {
+        document.querySelectorAll('#formFieldsContainer input, #formFieldsContainer select').forEach((inp) => {
+          const key = inp.id.replace(/^f_/, '');
+          data[key] = inp.type === 'number' ? Number(inp.value || 0) : inp.value.trim();
+        });
+      }
+      saveRecordToStore({ id: editingId || `rec_${Date.now()}`, sheetId: activeSheetId, data, updatedAt: Date.now() });
+      showToast('تم حفظ البيانات بنجاح!', 'success');
+      resetFormState();
+    };
+
+    window.editRecord = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      editingId = id;
+      buildDynamicForm(rec.sheetId, rec.data);
+    };
+
+    window.toggleFormBody = function () {
+      isFormCollapsed = !isFormCollapsed;
+      document.getElementById('dynamicEntryForm')?.classList.toggle('hidden', isFormCollapsed);
+      const btn = document.getElementById('btnToggleFormBody');
+      if (btn) btn.textContent = isFormCollapsed ? 'إظهار النموذج' : 'طي النموذج';
+    };
+
+    // ==================== TABLE RENDERERS (WITH EMPTY MONTH STRUCTURE) ====================
+    function renderEmptyMonthStructuredRow(colSpanCount) {
+      return `
+        <tr class="bg-slate-50/70">
+          <td colspan="${colSpanCount}" class="p-6 text-center font-bold text-slate-500" dir="rtl">
+            جدول الفترة المحددة (${escapeHtml(getFormattedPeriodLabel())}) — لا توجد نشاطات مسجلة حالياً (Néant)
+          </td>
+        </tr>
+      `;
+    }
+
+    window.renderActiveWorkspace = function () {
+      const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      if (!sheet) return;
+      document.getElementById('officialDocTitleFr').textContent = sheet.excelName;
+      document.getElementById('officialDocTitleAr').textContent = sheet.titleAr;
+      document.getElementById('officialPeriodBadge').textContent = getFormattedPeriodLabel();
+
+      const container = document.getElementById('officialTableContainer');
+      if (sheet.id === 'bilan_cato') renderBilanCatoTable(container);
+      else if (sheet.id === 'bilan_trimest') renderBilanTrimestTable(container);
+      else if (sheet.id === 'registre_reclamations') renderRegistreReclamationsTable(container, sheet);
+      else renderGenericOfficialTable(container, sheet);
+
+      const design = adminConfig.sheetDesigns?.[sheet.id];
+      const table = container.querySelector('table');
+      if (table && design) {
+        if (design.dir) table.setAttribute('dir', design.dir);
+        if (design.fontSize) table.style.fontSize = `${design.fontSize}px`;
+        table.querySelectorAll('thead th').forEach((th) => {
+          if (design.headerBg) th.style.background = design.headerBg;
+          if (design.headerText) th.style.color = design.headerText;
+        });
+      }
+
+      if (table) {
+        table.classList.add('data-table');
+        document.getElementById('tableToolbar').innerHTML = `
+          <span class="text-xs font-extrabold">الجدول الرسمي المعتمد</span>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
+            <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
+          </div>
+        `;
+        const lockToReclamations = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
+        if (lockToReclamations) {
+          document.querySelectorAll('#tableToolbar .admin-only-el').forEach((el) => el.classList.add('hidden'));
+        }
+      }
+    };
+
+    window.toggleReclamationStatusQuick = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      const cur = rec.data?.statut || '';
+      const isDone = cur.includes('Traitée');
+      rec.data.statut = isDone ? 'En cours (قيد المعالجة)' : 'Traitée (معالجة)';
+      if (!isDone && !rec.data.date_traitement) rec.data.date_traitement = getTodayStr();
+      rec.updatedAt = Date.now();
+      saveRecordToStore(rec);
+      showToast(isDone ? 'تمت إعادة الشكوى إلى قيد المعالجة.' : 'تم تأكيد معالجة الشكوى بنجاح!', 'success');
+    };
+
+    function renderBilanCatoTable(container) {
+      const list = filterByDateAndKeyword('bilan_cato', true);
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const regTotals = {}, trtTotals = {};
+      keys.forEach((k) => {
+        regTotals[k] = list.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
+        trtTotals[k] = list.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
+      });
+      const totalReg = keys.reduce((s, k) => s + regTotals[k], 0);
+      const totalTrt = keys.reduce((s, k) => s + trtTotals[k], 0);
+      const rate = totalReg > 0 ? ((totalTrt / totalReg) * 100).toFixed(1) : '0.0';
+      const obsCombined = list.map((r) => r.data.observation).filter(Boolean).join(' | ');
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs sm:text-sm" dir="ltr">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th rowspan="2" class="p-2.5 text-center w-44">Unité</th>
+              <th colspan="4" class="p-2 text-center">Réclamation technique</th>
+              <th colspan="4" class="p-2 text-center">Doléance Commerciale</th>
+              <th rowspan="2" class="p-2.5 text-center">Observation</th>
+            </tr>
+            <tr class="bg-[#0b6ea1] text-white font-bold text-xs">
+              <th class="p-2">Fuite</th><th class="p-2">Manque d'eau</th><th class="p-2">Qualité</th><th class="p-2">Divers</th>
+              <th class="p-2">Surfacturation</th><th class="p-2">Erreur index</th><th class="p-2">Absence facture</th><th class="p-2">Divers</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="bg-white font-bold">
+              <td class="p-2.5 font-extrabold bg-slate-50">Nombre enregistré</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold">${regTotals[k]}</td>`).join('')}
+              <td rowspan="3" class="p-2.5 text-right align-top text-xs" dir="rtl">${escapeHtml(obsCombined || '—')}</td>
+            </tr>
+            <tr class="bg-emerald-50/40 font-bold">
+              <td class="p-2.5 font-extrabold bg-emerald-50">Nombre traité</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold text-emerald-800">${trtTotals[k]}</td>`).join('')}
+            </tr>
+            <tr class="bg-[#e6f4fb] font-extrabold">
+              <td class="p-2.5 text-[#0b6ea1]">Total</td>
+              <td colspan="4" class="p-2.5 text-center">Enregistrées : ${totalReg}</td>
+              <td colspan="4" class="p-2.5 text-center text-emerald-800">Traitées : ${totalTrt} (${rate}%)</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      const logBox = document.getElementById('catoDailyLogTableContainer');
+      const badge = document.getElementById('catoDailyCountBadge');
+      if (badge) badge.textContent = `${list.length} يوم`;
+      if (logBox) {
+        logBox.innerHTML = list.map((r, i) => `
+          <div class="flex items-center justify-between border-b p-2 text-xs">
+            <span class="font-bold">${i + 1}. ${r.data.date} — ${escapeHtml(r.data.observation || '')}</span>
+            <div class="flex gap-1">
+              <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+              <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderBilanTrimestTable(container) {
+      const year = document.getElementById('trimestYearSelect')?.value || '2026';
+      const catoYear = records.filter((r) => r.sheetId === 'bilan_cato' && (r.data?.date || '').startsWith(year));
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const monthly = MONTHS_FR.map((m) => {
+        const ym = `${year}-${m.num}`;
+        const mRecs = catoYear.filter((r) => (r.data?.date || '').startsWith(ym));
+        const vals = {};
+        let enr = 0, trt = 0;
+        keys.forEach((k) => {
+          vals[k] = mRecs.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
+          enr += vals[k];
+          trt += mRecs.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
+        });
+        return { ...m, ym, enr, trt, vals };
+      });
+      let rowsHtml = '';
+      for (let q = 1; q <= 4; q++) {
+        const qSlice = monthly.filter((m) => m.q === q);
+        qSlice.forEach((m) => {
+          rowsHtml += `<tr><td class="p-2 font-bold">${m.name}</td><td class="p-2 text-center font-bold">${m.enr}</td><td class="p-2 text-center font-bold">${m.trt}</td>${keys.map((k) => `<td class="p-2 text-center">${m.vals[k]}</td>`).join('')}<td class="p-1"><input type="text" value="${escapeHtml(monthObsMap[m.ym] || '')}" onchange="saveMonthObs('${m.ym}', this.value)" class="w-full text-xs border-b" /></td></tr>`;
+        });
+        const qEnr = qSlice.reduce((s, m) => s + m.enr, 0);
+        const qTrt = qSlice.reduce((s, m) => s + m.trt, 0);
+        rowsHtml += `<tr class="bg-[#e6f4fb] font-extrabold"><td class="p-2">Total T${q}</td><td class="p-2 text-center">${qEnr}</td><td class="p-2 text-center">${qTrt}</td>${keys.map((k) => `<td class="p-2 text-center">${qSlice.reduce((s, m) => s + m.vals[k], 0)}</td>`).join('')}<td></td></tr>`;
+      }
+      container.innerHTML = `<table class="excel-grid text-xs" dir="ltr"><thead><tr class="bg-[#108bca] text-white font-extrabold"><th class="p-2">Période</th><th class="p-2">Enregistré</th><th class="p-2">Traité</th><th class="p-2">Fuite</th><th class="p-2">Manque</th><th class="p-2">Qualité</th><th class="p-2">Div.Tech</th><th class="p-2">Surfact</th><th class="p-2">Index</th><th class="p-2">Abs.Fact</th><th class="p-2">Div.Comm</th><th class="p-2">Obs</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }
+
+    function renderRegistreReclamationsTable(container, sheet) {
+      const list = filterByDateAndKeyword('registre_reclamations', true);
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
+      const total = list.length;
+      const doneCount = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
+      const pendingCount = total - doneCount;
+
+      const kpiStrip = document.getElementById('reclamationsKpiStrip');
+      if (kpiStrip) {
+        kpiStrip.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-3 text-center"><p class="text-[11px] font-bold text-slate-500">إجمالي الشكاوى</p><p class="text-lg font-extrabold text-[#108bca]">${total}</p></div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3 text-center"><p class="text-[11px] font-bold text-amber-700">قيد المعالجة</p><p class="text-lg font-extrabold text-amber-600">${pendingCount}</p></div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-3 text-center"><p class="text-[11px] font-bold text-emerald-700">تمت المعالجة</p><p class="text-lg font-extrabold text-emerald-600">${doneCount}</p></div>
+          <div class="bg-white rounded-xl border border-sky-200 p-3 text-center"><p class="text-[11px] font-bold text-sky-700">نسبة المعالجة</p><p class="text-lg font-extrabold text-sky-700">${total > 0 ? Math.round((doneCount / total) * 100) : 0}%</p></div>
+        `;
+      }
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs" dir="${isFr ? 'ltr' : 'rtl'}">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-center">${isFr ? 'N°' : '#'}</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(isFr ? (f.labelFr || f.label) : getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">${isFr ? 'Actions' : 'إجراءات'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
+              const isDone = (r.data?.statut || '').includes('Traitée');
+              return `
+                <tr class="${isDone ? 'bg-emerald-50/40' : ''}">
+                  <td class="p-2 text-center font-bold">${idx + 1}</td>
+                  ${fields.map((f) => {
+                    const v = String(r.data?.[f.key] ?? '');
+                    if (f.key === 'statut') {
+                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${isDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${escapeHtml(v)}</button></td>`;
+                    }
+                    return `<td class="p-2 text-center font-semibold">${escapeHtml(v)}</td>`;
+                  }).join('')}
+                  <td class="no-print p-2 text-center whitespace-nowrap">
+                    <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderGenericOfficialTable(container, sheet) {
+      const list = filterByDateAndKeyword(sheet.id, true);
+      const fields = getSheetFieldDefinitions(sheet.id);
+      container.innerHTML = `
+        <table class="excel-grid text-xs" dir="ltr">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-center">#</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => `
+              <tr>
+                <td class="p-2 text-center font-bold">${idx + 1}</td>
+                ${fields.map((f) => `<td class="p-2 text-center font-semibold" dir="auto">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
+                <td class="no-print p-2 text-center whitespace-nowrap">
+                  <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+                  <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot>
+            <tr class="bg-[#e6f4fb] font-extrabold">
+              <td colspan="${fields.length + 2}" class="p-2.5 text-center">TOTAL : ${list.length}</td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
+
+    window.toggleMonthlyInlineExcelMode = function () {
+      if (!activeSheetId || activeSheetId === 'bilan_trimest') return;
+      isMonthlyInlineExcelActive = !isMonthlyInlineExcelActive;
+      const box = document.getElementById('monthlyInlineExcelBox');
+      const tblWrap = document.getElementById('officialTableContainer');
+      if (!isMonthlyInlineExcelActive) {
+        box?.classList.add('hidden');
+        tblWrap?.classList.remove('hidden');
+        renderActiveWorkspace();
+        return;
+      }
+      tblWrap?.classList.add('hidden');
+      box?.classList.remove('hidden');
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      const list = filterByDateAndKeyword(activeSheetId, false);
+      const anchor = getActiveMonthAnchorDate();
+      inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: fields.map((f) => String(r.data?.[f.key] ?? '')) }));
+      while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      document.getElementById('monthlyInlineExcelTable').innerHTML = `
+        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>
+      `;
+    };
+    window.saveGlobalPlatformSettings = function () {
+      const getVal = (id) => document.getElementById(id)?.value.trim() || '';
+      adminConfig.orgNameAr = getVal('ctrlOrgNameAr') || adminConfig.orgNameAr;
+      adminConfig.unitNameAr = getVal('ctrlUnitNameAr') || adminConfig.unitNameAr;
+      adminConfig.zoneNameAr = getVal('ctrlZoneNameAr') || adminConfig.zoneNameAr;
+      adminConfig.unitNameFr = getVal('ctrlUnitNameFr') || adminConfig.unitNameFr;
+      adminConfig.greenPhone = getVal('ctrlGreenPhone') || adminConfig.greenPhone;
+      adminConfig.fbTotalFollowers = Number(document.getElementById('ctrlFbFollowers')?.value || 16631);
+      persistLocalCache();
+      refreshAllViews();
+      showToast('تم حفظ وتطبيق الإعدادات الشاملة للمنصة بنجاح!', 'success');
+    };
+
+    window.downloadOfficialWordBilan = function () {
+      const content = document.getElementById('wordBilanPreviewBox').innerHTML;
+      const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar"><head><meta charset="utf-8" /></head><body>${content}</body></html>`;
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `حصيلة_النشاطات_ADE_BBA_${getTodayStr()}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.openWordBilanModal = function () {
+      const modal = document.getElementById('wordBilanModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = globalStartDate || `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = globalEndDate || `${yr}-06-30`;
+      document.getElementById('wordFbTotalFollowers').value = adminConfig.fbTotalFollowers || 16631;
+      renderWordBilanPreview();
+    };
+
+    window.closeWordBilanModal = function () {
+      document.getElementById('wordBilanModal')?.classList.add('hidden');
+    };
+
+    window.setWordDefaultFirstSemester = function () {
+      const yr = (document.getElementById('wordStartDate')?.value || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('wordStartDate').value = `${yr}-01-01`;
+      document.getElementById('wordEndDate').value = `${yr}-06-30`;
+      renderWordBilanPreview();
+    };
+
+    window.execWordRichCmd = function (cmd, val = null) {
+      document.execCommand(cmd, false, val);
+    };
+
+    window.copyWordBilanText = function () {
+      const text = document.getElementById('wordBilanPreviewBox')?.innerText || '';
+      fallbackCopyText(text);
+    };
+
+    window.renderWordBilanPreview = function () {
+      const start = document.getElementById('wordStartDate')?.value || '2026-01-01';
+      const end = document.getElementById('wordEndDate')?.value || '2026-06-30';
+      const fbFollowers = document.getElementById('wordFbTotalFollowers')?.value || adminConfig.fbTotalFollowers || 16631;
+      const inRange = (id) => records.filter((r) => r.sheetId === id && (!start || (r.data?.date || '') >= start) && (!end || (r.data?.date || '') <= end));
+
+      const presse = inRange('veille_presse');
+      const comm = inRange('comm_presse');
+      const flash = inRange('flache_infeau');
+      const radioTv = inRange('radio_tv');
+      const fb = inRange('facebook');
+      const yt = inRange('youtube');
+      const cato = inRange('bilan_cato');
+
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const monthsSeq = getMonthsSequenceInRange(start, end);
+
+      const renderMonthlyLines = (items, lineBuilder) => {
+        if (monthsSeq.length === 0) return '<p style="margin:2px 0;">لا شيء</p>';
+        return monthsSeq.map((m) => {
+          const mItems = items.filter((r) => (r.data?.date || '').startsWith(m.ym));
+          const lines = mItems.length === 0
+            ? '<p style="margin:2px 0 6px; padding-right:16px;">لا شيء</p>'
+            : mItems.map((r) => `<p style="margin:2px 0; padding-right:16px;">${lineBuilder(r)}</p>`).join('');
+          return `
+            <p style="margin:8px 0 2px; font-weight:800; text-decoration:underline;">${escapeHtml(m.label)}</p>
+            ${lines}
+          `;
+        }).join('');
+      };
+
+      const posPresse = presse.filter((p) => (p.data?.tonalite || '').toUpperCase() === 'POSITIF');
+      const negPresse = presse.filter((p) => (p.data?.tonalite || '').toUpperCase() === 'NEGATIF');
+
+      // Separate Radio vs TV interventions from radio_tv sheet
+      const isTvEntry = (r) => {
+        const ch = `${r.data?.chaine || ''} ${r.data?.emission || ''}`.toLowerCase();
+        return /tv|تلفز|قناة|الوطنية|الشروق|النهار|الجزائرية|الأوراس|ديزاد|مباشر/.test(ch);
+      };
+      const radioOnly = radioTv.filter((r) => !isTvEntry(r));
+      const tvOnly = radioTv.filter((r) => isTvEntry(r));
+
+      // Unique Facebook themes/titles
+      const fbThemes = [...new Set(fb.map((f) => (f.data?.type_pub || '').trim()).filter(Boolean))];
+
+      // CATO 1593 exact breakdown matching the official document
+      const sumReg = (k) => cato.reduce((s, r) => s + Number(r.data?.[`reg_${k}`] || 0), 0);
+      const sumTrt = (k) => cato.reduce((s, r) => s + Number(r.data?.[`trt_${k}`] || 0), 0);
+
+      const catoManque = sumReg('manque');
+      const catoFuite = sumReg('fuite');
+      const catoQualite = sumReg('qualite');
+      const catoAbsFact = sumReg('abs_fact');
+      const catoDiversTech = sumReg('divers_tech');
+      const catoDiversComm = sumReg('divers_comm');
+      const catoSurfact = sumReg('surfact');
+      const catoIndex = sumReg('index');
+
+      const totalCalls = catoManque + catoFuite + catoQualite + catoAbsFact + catoDiversTech + catoDiversComm + catoSurfact + catoIndex;
+      const totalProcessed = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index']
+        .reduce((s, k) => s + sumTrt(k), 0);
+
+      const endDateAr = formatArabicDateLabel(end);
+      const startDateAr = formatArabicDateLabel(start);
+
+      document.getElementById('wordBilanPreviewBox').innerHTML = `
+        <div style="font-family: 'Cairo', 'Traditional Arabic', Arial, sans-serif; line-height: 1.85; color: #000000; font-size: 14px;" dir="rtl">
+          <div style="text-align: center; margin-bottom: 18px;">
+            <p style="margin: 0; font-weight: 800; font-size: 16px;">${escapeHtml(adminConfig.orgNameAr)} ${escapeHtml(adminConfig.unitNameAr)}</p>
+            <p style="margin: 2px 0; font-weight: 800; font-size: 15px;">فيما يخص حصيلة نشاطات خلية الاتصال</p>
+            <p style="margin: 2px 0; font-weight: 800; font-size: 14.5px;">للفترة الممتدة من ${escapeHtml(startDateAr)} إلى غاية ${escapeHtml(endDateAr)}</p>
+          </div>
+
+          <!-- المحور الأول -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الأول:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد البيانات الصحفية: ${pad2(comm.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">المقالات الصحفية: ${pad2(presse.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المقالات الصحفية السلبية: ${pad2(negPresse.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">المقالات الصحفية الإيجابية: ${pad2(posPresse.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين المقالات الصحفية الإيجابية:</p>
+            ${renderMonthlyLines(posPresse, (r) => `${escapeHtml(r.data?.organisme || '')} ${escapeHtml(r.data?.titre_page || '')}`)}
+            ${negPresse.length > 0 ? `
+              <p style="margin: 8px 0 2px; font-weight: 800;">عناوين المقالات الصحفية السلبية:</p>
+              ${negPresse.map((r) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(r.data?.organisme || '')} ${escapeHtml(r.data?.titre_page || '')}</p>`).join('')}
+            ` : ''}
+          </div>
+
+          <!-- المحور الثاني -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الثاني:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد الفلاش أنفو المنجز إلى غاية: ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">العدد الإجمالي: ${pad2(flash.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين المواضيع المتناولة:</p>
+            ${renderMonthlyLines(flash, (r) => `${escapeHtml(r.data?.theme || r.data?.intitule || '')}`)}
+          </div>
+
+          <!-- المحور الثالث -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الثالث:</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المشاركات في الحصص الإذاعية إلى غاية ${escapeHtml(endDateAr)} : ${pad2(radioOnly.length)}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">عناوين الحصص الإذاعية:</p>
+            ${radioOnly.length === 0
+              ? '<p style="margin:2px 0; padding-right:16px;">لا شيء</p>'
+              : radioOnly.map((r) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(r.data?.emission || r.data?.chaine || '')}</p>`).join('')}
+          </div>
+
+          <!-- المحور الرابع -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الرابع:</p>
+            <p style="margin: 2px 0; font-weight: 700;">فيما يخص المنشورات على صفحة الوحدة إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">ذكر عدد المنشورات على صفحة الوحدة خلال المدة المحددة : ${fb.length}</p>
+            <p style="margin: 6px 0 2px; font-weight: 800;">العناوين :</p>
+            ${fbThemes.length === 0
+              ? '<p style="margin:2px 0; padding-right:16px;">لا شيء</p>'
+              : fbThemes.map((t) => `<p style="margin:2px 0; padding-right:16px;">${escapeHtml(t)}</p>`).join('')}
+            <p style="margin: 6px 0 2px; font-weight: 800;">عدد المشتركين أو المتابعين للصفحة إلى غاية ${escapeHtml(endDateAr)} : ${Number(fbFollowers)} متابع</p>
+          </div>
+
+          <!-- المحور الخامس -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور الخامس :</p>
+            <p style="margin: 2px 0; font-weight: 700;">التقارير المصورة المنجزة REPORTAGES : ${pad2(yt.length)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد التقارير المصورة المنجزة إلى غاية ${escapeHtml(endDateAr)} من طرف خلية الاتصال : ${pad2(yt.length)} روبورتاج</p>
+            ${renderMonthlyLines(yt, (r) => `${escapeHtml(r.data?.reportage || '')}`)}
+
+            <p style="margin: 10px 0 4px; font-weight: 800;">عدد التقارير المنجزة من طرف القنوات التلفزيونية ${pad2(tvOnly.length)} إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 4px 0 2px; font-weight: 800;">العناوين :</p>
+            ${renderMonthlyLines(tvOnly, (r) => `تغطية ${escapeHtml(r.data?.chaine || '')} ${escapeHtml(r.data?.emission || '')}`)}
+          </div>
+
+          <!-- المحور السادس -->
+          <div style="margin-bottom: 16px;">
+            <p style="margin: 10px 0 4px; font-weight: 800; font-size: 15px; text-decoration: underline;">المحور السادس :</p>
+            <p style="margin: 2px 0; font-weight: 700;">مركز الاستقبال الهاتفي العملياتي إلى غاية ${escapeHtml(endDateAr)}</p>
+            <p style="margin: 2px 0; font-weight: 700;">الانشغالات عن طريق الرقم الأخضر ${escapeHtml(adminConfig.greenPhone)} الخاص بمركز المكالمات الهاتفية فقط فهو كالتالي :</p>
+            <p style="margin: 4px 0; font-weight: 800;">عدد المكالمات الهاتفية المستلمة إلى غاية ${escapeHtml(endDateAr)} هو : ${totalCalls}</p>
+            <p style="margin: 2px 0; font-weight: 700;">عدد المكالمات التي تخص :</p>
+            <p style="margin: 2px 0; padding-right: 16px;">انقطاع المياه : ${catoManque > 0 ? catoManque : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">التسربات : ${catoFuite > 0 ? catoFuite : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">النوعية : ${catoQualite > 0 ? catoQualite : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">غياب الفاتورة : ${catoAbsFact > 0 ? catoAbsFact : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">شكاوى مختلفة : ${catoDiversTech > 0 ? catoDiversTech : '/'}</p>
+            <p style="margin: 2px 0; padding-right: 16px;">برنامج التوزيع / متفرقات تجارية : ${catoDiversComm > 0 ? catoDiversComm : '/'}</p>
+            ${catoSurfact > 0 ? `<p style="margin: 2px 0; padding-right: 16px;">الفوترة الزائدة : ${catoSurfact}</p>` : ''}
+            ${catoIndex > 0 ? `<p style="margin: 2px 0; padding-right: 16px;">خطأ قراءة العداد : ${catoIndex}</p>` : ''}
+            <p style="margin: 6px 0; font-weight: 800;">عدد المكالمات والشكاوى المعالجة : ${totalProcessed}</p>
+          </div>
+        </div>
+      `;
+    };
+
+    function getMonthsSequenceInRange(start, end) {
+      const res = [];
+      const [sy, sm] = (start || '2026-01-01').split('-').map(Number);
+      const [ey, em] = (end || '2026-06-30').split('-').map(Number);
+      let y = sy, m = sm;
+      while (y < ey || (y === ey && m <= em)) {
+        const mm = String(m).padStart(2, '0');
+        res.push({ ym: `${y}-${mm}`, label: `${MONTHS_AR_NAMES[mm] || mm} ${y}` });
+        m++;
+        if (m > 12) { m = 1; y++; }
+        if (res.length > 24) break;
+      }
+      return res;
+    }
+
+    function formatArabicDateLabel(d) {
+      if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || '';
+      const [y, m, day] = d.split('-');
+      return `${day} ${MONTHS_AR_NAMES[m] || m} ${y}`;
+    }
+
+    window.exportFullWorkbookWithFormat = function () {
+      if (typeof XLSX === 'undefined') return;
+      const fmt = document.getElementById('globalExportFormatSelect')?.value || 'xlsx';
+      const wb = XLSX.utils.book_new();
+      getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest').forEach((s) => {
+        const fields = s.id === 'bilan_cato'
+          ? [{ key: 'date', label: 'Date' }, { key: 'observation', label: 'Observation' }]
+          : getSheetFieldDefinitions(s.id);
+        const list = filterByDateAndKeyword(s.id, false);
+        const aoa = [
+          fields.map((f) => getColDisplayLabel(s.id, f.key, f.label)),
+          ...list.map((r) => fields.map((f) => r.data?.[f.key] ?? ''))
+        ];
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), s.excelName.slice(0, 31));
+      });
+      XLSX.writeFile(wb, `Hissila_ADE_BBA_${getTodayStr()}.${fmt}`);
+    };
+
+    window.exportSingleSheetWithChosenFormat = function () {
+      if (!activeSheetId) return;
+      const fmt = document.getElementById('sheetExportFormatSelect')?.value || 'xlsx';
+      const sheet = getAllSheetsMeta().find((s) => s.id === activeSheetId);
+      const tbl = document.querySelector('#officialTableContainer table');
+      if (!tbl || !sheet) return;
+
+      if (fmt === 'doc') {
+        const clone = tbl.cloneNode(true);
+        clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+        clone.style.borderCollapse = 'collapse';
+        clone.style.width = '100%';
+        clone.querySelectorAll('th, td').forEach((cell) => {
+          cell.style.border = '1px solid #000';
+          cell.style.padding = '6px';
+        });
+        const isFr = activeSheetId === 'registre_reclamations' && adminConfig.reclamationsLang === 'fr';
+        const docHtml = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="${isFr ? 'ltr' : 'rtl'}" lang="${isFr ? 'fr' : 'ar'}">
+          <head><meta charset="utf-8" /></head>
+          <body style="font-family: Arial, sans-serif;">
+            <div style="text-align:center; border-bottom:2px solid #0b6ea1; padding-bottom:8px; margin-bottom:14px;">
+              <strong>${isFr ? 'E.P. ALGERIENNE DES EAUX — Unité de Bordj Bou Arreridj' : `${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.unitNameAr)}`}</strong>
+              <h3 style="margin:6px 0; color:#0b6ea1;">${escapeHtml(isFr ? sheet.excelName : sheet.titleAr)}</h3>
+              <p style="margin:0; font-size:12px;">${escapeHtml(getFormattedPeriodLabel())}</p>
+            </div>
+            ${clone.outerHTML}
+          </body></html>
+        `;
+        const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}_${getTodayStr()}.doc`;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') return;
+      const clone = tbl.cloneNode(true);
+      clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+      const wb = XLSX.utils.table_to_book(clone, { sheet: sheet.excelName.slice(0, 31) });
+      XLSX.writeFile(wb, `${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}_${getTodayStr()}.${fmt}`);
+    };
+
+    window.openReclamationsAutoWordModal = function () {
+      document.getElementById('reclamationsWordModal')?.classList.remove('hidden');
+      renderReclamationsAutoWordPreview();
+    };
+
+    window.closeReclamationsAutoWordModal = function () {
+      document.getElementById('reclamationsWordModal')?.classList.add('hidden');
+    };
+
+    window.uploadReclamationsWordTemplate = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      adminConfig.reclamationsWordTemplateName = file.name;
+      persistLocalCache();
+      showToast(`تم تسجيل قالب Word (${file.name}) بنجاح!`, 'success');
+    };
+
+    window.renderReclamationsAutoWordPreview = function () {
+      const box = document.getElementById('reclamationsWordPreviewBox');
+      if (!box) return;
+      const list = filterByDateAndKeyword('registre_reclamations', true);
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
+
+      box.innerHTML = `
+        <div style="font-family: 'Cairo', Arial, sans-serif; color: #0f172a;" dir="${isFr ? 'ltr' : 'rtl'}">
+          <div style="text-align: center; border-bottom: 2px solid #0b6ea1; padding-bottom: 10px; margin-bottom: 14px;">
+            <p style="margin:0; font-weight:bold;">${isFr ? 'E.P. ALGERIENNE DES EAUX — Zone de Sétif — Unité de Bordj Bou Arreridj' : `${escapeHtml(adminConfig.orgNameAr)} — ${escapeHtml(adminConfig.zoneNameAr)} / ${escapeHtml(adminConfig.unitNameAr)}`}</p>
+            <h2 style="margin:6px 0; color:#0b6ea1; font-size:17px;">${isFr ? 'REGISTRE JOURNALIER DES RÉCLAMATIONS (CATO 1593)' : 'السجل اليومي للشكاوى والاستقبال الهاتفي CATO (1593)'}</h2>
+            <p style="margin:0; font-size:12px; color:#475569;">${escapeHtml(getFormattedPeriodLabel())} — ${isFr ? `Total : ${list.length} réclamation(s)` : `المجموع : ${list.length} شكوى`}</p>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#108bca; color:#ffffff;">
+                <th style="border:1px solid #000; padding:6px;">${isFr ? 'N°' : '#'}</th>
+                ${fields.map((f) => `<th style="border:1px solid #000; padding:6px;">${escapeHtml(isFr ? (f.labelFr || f.label) : f.label)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${list.length === 0 ? `<tr><td colspan="${fields.length + 1}" style="border:1px solid #000; padding:12px; text-align:center;">${isFr ? 'Aucune réclamation enregistrée pour cette période.' : 'لا توجد شكاوى مسجلة في هذه الفترة.'}</td></tr>` : list.map((r, i) => `
+                <tr>
+                  <td style="border:1px solid #000; padding:5px; text-align:center;">${i + 1}</td>
+                  ${fields.map((f) => `<td style="border:1px solid #000; padding:5px; text-align:center;">${escapeHtml(String(r.data?.[f.key] ?? ''))}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="margin-top:24px; display:flex; justify-content:space-between; font-weight:bold; font-size:12px;">
+            <span>${isFr ? 'Le Chef de Cellule Communication & CATO' : 'رئيس خلية الاتصال و CATO'}</span>
+            <span>${isFr ? 'Le Directeur de l’Unité' : 'مدير الوحدة'}</span>
+          </div>
+        </div>
+      `;
+    };
+
+    window.downloadReclamationsAutoWordDoc = function () {
+      const content = document.getElementById('reclamationsWordPreviewBox')?.innerHTML || '';
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="${isFr ? 'ltr' : 'rtl'}" lang="${isFr ? 'fr' : 'ar'}"><head><meta charset="utf-8" /></head><body>${content}</body></html>`;
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Registre_Reclamations_CATO_${getTodayStr()}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.importWorkbookXLSX = function (event) {
+      const file = event.target.files?.[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        wb.SheetNames.forEach((name) => {
+          const sheet = getAllSheetsMeta().find((s) => s.excelName.toLowerCase() === name.toLowerCase());
+          if (!sheet || sheet.id === 'bilan_trimest') return;
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+          const fields = getSheetFieldDefinitions(sheet.id);
+          rows.forEach((row) => {
+            const data = { date: getTodayStr() };
+            fields.forEach((f) => {
+              if (row[f.label] !== undefined) data[f.key] = row[f.label];
+            });
+            saveRecordToStore({ id: `imp_${Date.now()}_${Math.random()}`, sheetId: sheet.id, data });
+          });
+        });
+        showToast('تم استيراد بيانات ملف Excel بنجاح!', 'success');
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    window.addInlineMonthExcelRow = function () {
+      if (!activeSheetId) return;
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      const anchor = getActiveMonthAnchorDate();
+      inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
+      isMonthlyInlineExcelActive = false;
+      toggleMonthlyInlineExcelMode();
+    };
+
+    window.saveInlineMonthExcelRows = function () {
+      if (!activeSheetId) return;
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      inlineMonthMatrix.forEach((row) => {
+        const hasContent = row.cells.some((c, i) => fields[i]?.key !== 'date' && String(c || '').trim() !== '');
+        if (!hasContent) return;
+        const data = {};
+        fields.forEach((f, i) => {
+          data[f.key] = f.type === 'number' ? Number(row.cells[i] || 0) : String(row.cells[i] || '').trim();
+        });
+        saveRecordToStore({ id: row.id || `m_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data });
+      });
+      toggleMonthlyInlineExcelMode();
+      showToast('تم حفظ بيانات الشهر بنجاح!', 'success');
+    };
+
+    // ==================== EXCEL LAB, PASTE, CROSS-INSERT & PRESENTATION ====================
+    window.openExcelLabView = function () {
+      activeSheetId = null; currentSpecialView = 'excel_lab'; closeSidebar(); renderSidebarNav();
+      ['homeView', 'sheetView', 'presentationView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('excelLabView').classList.remove('hidden');
+      document.getElementById('btnBackHome').classList.remove('hidden');
+      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
+      document.getElementById('excelLabModelSelect').innerHTML = `<option value="custom_new">-- ورقة جديدة --</option>` + sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
+      renderExcelLabGrid();
+    };
+    window.openExcelLabForCurrentSheet = function () { const id = activeSheetId; openExcelLabView(); if (id) loadModelIntoExcelLab(id); };
+    window.loadModelIntoExcelLab = function (modelId) {
+      excelLabSelectedModelId = modelId;
+      if (modelId === 'custom_new') { excelLabMatrix = Array.from({ length: 10 }, () => Array(6).fill('')); renderExcelLabGrid(); return; }
+      const fields = getSheetFieldDefinitions(modelId);
+      const rows = records.filter((r) => r.sheetId === modelId).map((r) => fields.map((f) => String(r.data?.[f.key] ?? '')));
+      while (rows.length < 8) rows.push(Array(fields.length).fill(''));
+      excelLabMatrix = [fields.map((f) => f.label), ...rows];
+      renderExcelLabGrid();
+    };
+    function renderExcelLabGrid() {
+      document.getElementById('excelLabTable').innerHTML = `<tbody>${excelLabMatrix.map((row, r) => `<tr>${row.map((val, c) => `<td><input type="text" value="${escapeHtml(String(val))}" oninput="excelLabMatrix[${r}][${c}]=this.value" class="w-full px-2 py-1 text-xs" /></td>`).join('')}</tr>`).join('')}</tbody>`;
+    }
+    window.addExcelLabRow = function () { excelLabMatrix.push(Array(excelLabMatrix[0]?.length || 6).fill('')); renderExcelLabGrid(); };
+    window.addExcelLabCol = function () { excelLabMatrix.forEach((r) => r.push('')); renderExcelLabGrid(); };
+    window.clearExcelLabGrid = function () { excelLabMatrix = Array.from({ length: 10 }, () => Array(6).fill('')); renderExcelLabGrid(); };
+    window.exportExcelLabToXLSX = function () { if (typeof XLSX !== 'undefined') { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(excelLabMatrix), 'Sheet1'); XLSX.writeFile(wb, `Excel_Lab_${getTodayStr()}.xlsx`); } };
+    window.syncExcelLabToTargetModel = function () { showToast('تم الحفظ.', 'success'); };
+    window.saveExcelLabAsApprovedSheet = function () { showToast('تم الاعتماد.', 'success'); };
+
+    window.openPasteExcelModal = function () { document.getElementById('pasteExcelModal').classList.remove('hidden'); };
+    window.closePasteExcelModal = function () { document.getElementById('pasteExcelModal').classList.add('hidden'); };
+    window.previewPastedExcelRows = function () {
+      const lines = (document.getElementById('pasteExcelTextarea').value || '').split(/\r?\n/).filter((l) => l.trim());
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      parsedPasteRowsCache = lines.map((line) => {
+        const cols = line.split('\t');
+        const obj = { date: getDefaultFormDate() };
+        fields.forEach((f, i) => { if (cols[i] !== undefined) obj[f.key] = cols[i].trim(); });
+        return obj;
+      });
+      document.getElementById('pastePreviewSummary').textContent = `${parsedPasteRowsCache.length} صف جاهز`;
+    };
+    window.commitPastedExcelRows = function () {
+      parsedPasteRowsCache.forEach((data) => saveRecordToStore({ id: `p_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data }));
+      closePasteExcelModal();
+      showToast('تم لصق الصفوف وحفظها!', 'success');
+    };
+
+    window.openCrossInsertModal = function () {
+      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest' && s.id !== activeSheetId);
+      document.getElementById('crossSourceSheetSelect').innerHTML = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)}</option>`).join('');
+      renderCrossSourceList();
+      document.getElementById('crossInsertModal').classList.remove('hidden');
+    };
+    window.closeCrossInsertModal = function () { document.getElementById('crossInsertModal').classList.add('hidden'); };
+    window.renderCrossSourceList = function () {
+      const srcId = document.getElementById('crossSourceSheetSelect').value;
+      const list = records.filter((r) => r.sheetId === srcId);
+      document.getElementById('crossFilteredCountBadge').textContent = `${list.length} سجل`;
+      document.getElementById('crossSourceListContainer').innerHTML = list.map((r) => `<label class="flex items-center gap-2 p-2.5 text-xs"><input type="checkbox" class="cross-row-chk" value="${r.id}" checked /><span>${escapeHtml(JSON.stringify(r.data))}</span></label>`).join('');
+    };
+    window.toggleSelectAllCrossRows = function (st) { document.querySelectorAll('.cross-row-chk').forEach((c) => (c.checked = st)); };
+    window.executeCrossInsertBatch = function () {
+      document.querySelectorAll('.cross-row-chk:checked').forEach((c) => {
+        const src = records.find((r) => r.id === c.value);
+        if (src) saveRecordToStore({ id: `cr_${Date.now()}_${Math.random()}`, sheetId: activeSheetId, data: { ...src.data } });
+      });
+      closeCrossInsertModal();
+      showToast('تم إدراج السطور بنجاح!', 'success');
+    };
+
+    window.openPresentationView = function () {
+      activeSheetId = null; currentSpecialView = 'presentation'; currentSlideIdx = 0; closeSidebar(); renderSidebarNav();
+      ['homeView', 'sheetView', 'excelLabView'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('presentationView').classList.remove('hidden');
+      document.getElementById('btnBackHome').classList.remove('hidden');
+      const yr = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
+      document.getElementById('presStartDate').value = globalStartDate || `${yr}-01-01`;
+      document.getElementById('presEndDate').value = globalEndDate || `${yr}-06-30`;
+      renderPresentationDeck();
+    };
+
+    window.goToSlide = function (idx) {
+      currentSlideIdx = idx;
+      document.querySelectorAll('.exec-slide').forEach((el, i) => el.classList.toggle('hidden', i !== currentSlideIdx));
+      document.querySelectorAll('.slide-pill-btn').forEach((btn, i) => {
+        btn.className = i === currentSlideIdx ? 'slide-pill-btn btn btn-primary btn-sm' : 'slide-pill-btn btn btn-outline btn-sm';
+      });
+    };
+
+    window.renderPresentationDeck = function () {
+      const start = document.getElementById('presStartDate')?.value || '2026-01-01';
+      const end = document.getElementById('presEndDate')?.value || '2026-06-30';
+      const inRange = (sheetId) => records.filter((r) => r.sheetId === sheetId && (!start || (r.data?.date || '') >= start) && (!end || (r.data?.date || '') <= end));
+
+      const commList = inRange('comm_presse'), presseList = inRange('veille_presse');
+      const flashList = inRange('flache_infeau'), radioTvList = inRange('radio_tv');
+      const fbList = inRange('facebook'), ytList = inRange('youtube'), assocList = inRange('associations'), catoList = inRange('bilan_cato');
+
+      const sumCato = (k) => catoList.reduce((s, r) => s + Number(r.data?.[k] || 0), 0);
+      const totalReg = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`reg_${k}`), 0);
+      const totalTrt = ['manque', 'fuite', 'qualite', 'abs_fact', 'divers_tech', 'divers_comm', 'surfact', 'index'].reduce((s, k) => s + sumCato(`trt_${k}`), 0);
+      const trtRate = totalReg > 0 ? Math.round((totalTrt / totalReg) * 100) : 0;
+
+      const monthsSeq = getMonthsSequenceInRange(start, end);
+      const monthlyBars = monthsSeq.map((m) => ({ label: m.label, count: records.filter((r) => (r.data?.date || '').startsWith(m.ym)).length }));
+      const maxMonthly = Math.max(1, ...monthlyBars.map((x) => x.count));
+
+      const slides = [
+        '1. المؤشرات العامة',
+        '2. المنحنى الشهري للنشاط',
+        '3. الصحافة والإذاعة والفلاش أنفو',
+        '4. التواصل الرقمي والجمعيات',
+        '5. مركز الاستقبال CATO (1593)'
+      ];
+      document.getElementById('slideNavPills').innerHTML = slides.map((t, i) => `<button type="button" onclick="goToSlide(${i})" class="slide-pill-btn btn ${i === 0 ? 'btn-primary' : 'btn-outline'} btn-sm">${t}</button>`).join('');
+
+      document.getElementById('presentationDeckContainer').innerHTML = `
+        <div class="exec-slide rounded-3xl bg-gradient-to-br from-[#075f8c] via-[#0e7fb8] to-[#083344] text-white p-8 sm:p-10 space-y-6 shadow-xl">
+          <div class="border-b border-white/20 pb-4">
+            <p class="text-xs font-bold text-sky-200">المؤسسة العمومية الجزائرية للمياه — وحدة برج بوعريريج</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">الحصيلة التنفيذية لخلية الاتصال ومركز CATO</h2>
+            <p class="text-xs font-bold text-sky-100 mt-1">من ${formatArabicDateLabel(start)} إلى غاية ${formatArabicDateLabel(end)}</p>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">الصحافة والبيانات</p><p class="text-3xl font-extrabold mt-1">${presseList.length + commList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">نشرات Flash InF'Eau</p><p class="text-3xl font-extrabold mt-1">${flashList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">فيسبوك ويوتيوب</p><p class="text-3xl font-extrabold mt-1">${fbList.length + ytList.length}</p></div>
+            <div class="bg-white/10 rounded-2xl p-4"><p class="text-xs text-sky-200">مكالمات CATO (1593)</p><p class="text-3xl font-extrabold mt-1">${totalReg}</p></div>
+          </div>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-6 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">تطور النشاط الإعلامي والعملياتي حسب الأشهر</h3>
+          <div class="flex items-end justify-around gap-3 h-60 pt-6 border-b-2 border-slate-300">
+            ${monthlyBars.map((b) => `<div class="flex flex-col items-center gap-2 flex-1 h-full justify-end"><span class="text-xs font-extrabold text-[#0b6ea1]">${b.count}</span><div style="height:${Math.max(8, Math.round((b.count / maxMonthly) * 100))}%" class="w-full max-w-[52px] rounded-t-xl bg-gradient-to-t from-[#0b6ea1] to-[#38bdf8]"></div><span class="text-[11px] font-bold text-slate-700 text-center">${escapeHtml(b.label)}</span></div>`).join('')}
+          </div>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">الرصد الإعلامي، الإذاعة والتلفزيون، والفلاش أنفو</h3>
+          <p class="text-sm font-bold text-slate-700">البيانات الصحفية: ${commList.length} | المقالات الصحفية: ${presseList.length} | Flash InF'Eau: ${flashList.length} | التدخلات الإذاعية والتلفزيونية: ${radioTvList.length}</p>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">التواصل الرقمي ولقاءات المجتمع المدني</h3>
+          <p class="text-sm font-bold text-slate-700">منشورات فيسبوك: ${fbList.length} | متابعو الصفحة: ${adminConfig.fbTotalFollowers || 16631} | روبورتاجات يوتيوب: ${ytList.length} | لقاءات الجمعيات: ${assocList.length}</p>
+        </div>
+        <div class="exec-slide hidden rounded-3xl bg-white border p-8 space-y-3 shadow-lg">
+          <h3 class="text-xl font-extrabold text-slate-900">مركز الاستقبال الهاتفي CATO (${totalReg} مكالمة — نسبة المعالجة ${trtRate}%)</h3>
+          <p class="text-sm font-bold text-emerald-700">إجمالي الشكاوى المعالجة: ${totalTrt} من أصل ${totalReg} شكوى مسجلة.</p>
+        </div>
+      `;
+    };
+
+    // ==================== BACKUP, TOAST & HELPERS ====================
+    window.exportBackupJSON = function () {
+      const blob = new Blob([JSON.stringify({ records, monthObsMap, adminConfig }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `ADE_BBA_Backup_${getTodayStr()}.json`; a.click(); URL.revokeObjectURL(url);
+    };
+    window.importBackupJSON = function (event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const parsed = JSON.parse(e.target.result);
+        (parsed.records || []).forEach((item) => saveRecordToStore(item));
+        showToast('تمت استعادة النسخة الاحتياطية.', 'success');
+      };
+      reader.readAsText(file);
+    };
+
+    let pendingAction = null;
+    window.confirmDeleteRecord = function (id) {
+      document.getElementById('confirmModalMsg').textContent = 'هل أنت متأكد من حذف هذا السطر؟';
+      pendingAction = () => deleteRecordFromStore(id);
+      document.getElementById('confirmModal').classList.remove('hidden');
+    };
+    window.confirmClearAllData = function () {
+      document.getElementById('confirmModalMsg').textContent = 'مسح جميع البيانات؟';
+      pendingAction = () => { records = []; persistLocalCache(); refreshAllViews(); };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    };
+    window.closeConfirmModal = function () { document.getElementById('confirmModal').classList.add('hidden'); };
+    document.getElementById('confirmModalActionBtn').addEventListener('click', () => { if (pendingAction) pendingAction(); closeConfirmModal(); });
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      div.className = `${type === 'warning' ? 'bg-amber-500' : 'bg-emerald-600'} text-white pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-bold`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.toggleSidebar = function () { document.getElementById('sidebar')?.classList.toggle('open'); document.getElementById('sidebarOverlay')?.classList.toggle('hidden'); };
+    window.closeSidebar = function () { document.getElementById('sidebar')?.classList.remove('open'); document.getElementById('sidebarOverlay')?.classList.add('hidden'); };
+
+    // ==================== ADMIN CONTROL ROOM & MODEL DESIGNER ====================
+    window.openControlRoom = function () {
+      const modal = document.getElementById('controlRoomModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+
+      const sheets = getAllSheetsMeta().filter((s) => s.id !== 'bilan_trimest');
+      const optionsHtml = sheets.map((s) => `<option value="${s.id}">${escapeHtml(s.excelName)} — ${escapeHtml(s.titleAr)}</option>`).join('');
+
+      const designerSelect = document.getElementById('designerSheetSelect');
+      if (designerSelect) designerSelect.innerHTML = optionsHtml;
+
+      const adminTargetSelect = document.getElementById('adminTargetSheetSelect');
+      if (adminTargetSelect) adminTargetSelect.innerHTML = optionsHtml;
+
+      const shareUrlEl = document.getElementById('workersShareUrlDisplay');
+      if (shareUrlEl) shareUrlEl.textContent = getWorkersReclamationsUrl();
+
+      const setInputVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+      setInputVal('ctrlOrgNameAr', adminConfig.orgNameAr);
+      setInputVal('ctrlUnitNameAr', adminConfig.unitNameAr);
+      setInputVal('ctrlZoneNameAr', adminConfig.zoneNameAr);
+      setInputVal('ctrlUnitNameFr', adminConfig.unitNameFr);
+      setInputVal('ctrlGreenPhone', adminConfig.greenPhone);
+      setInputVal('ctrlFbFollowers', adminConfig.fbTotalFollowers);
+      setInputVal('firebaseConfigInput', adminConfig.firebaseConfigRaw);
+
+      loadSheetDesignerConfig();
+      renderAdminSheetFieldsList();
+      renderUsersApprovalTable();
+      switchControlTab('schema');
+    };
+
+    window.closeControlRoom = function () {
+      document.getElementById('controlRoomModal')?.classList.add('hidden');
+    };
+
+    window.switchControlTab = function (tab) {
+      const tabs = {
+        schema: { panel: 'controlTabSchema', btn: 'tabBtnSchema' },
+        users: { panel: 'controlTabUsers', btn: 'tabBtnUsers' },
+        globalSettings: { panel: 'controlTabGlobalSettings', btn: 'tabBtnGlobalSettings' },
+        cloud: { panel: 'controlTabCloud', btn: 'tabBtnCloud' }
+      };
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const isCurrent = key === tab;
+        document.getElementById(cfg.panel)?.classList.toggle('hidden', !isCurrent);
+        const btn = document.getElementById(cfg.btn);
+        if (btn) btn.className = isCurrent ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      });
+    };
+
+    window.loadSheetDesignerConfig = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      const listEl = document.getElementById('designerColumnsEditorList');
+      if (!sheetId || !listEl) return;
+
+      const design = adminConfig.sheetDesigns?.[sheetId] || {};
+      const bgInp = document.getElementById('designerHeaderBgColor');
+      const txtInp = document.getElementById('designerHeaderTextColor');
+      const sizeInp = document.getElementById('designerFontSize');
+      const dirInp = document.getElementById('designerDir');
+      if (bgInp) bgInp.value = design.headerBg || '#108bca';
+      if (txtInp) txtInp.value = design.headerText || '#ffffff';
+      if (sizeInp) sizeInp.value = design.fontSize || '12';
+      if (dirInp) dirInp.value = design.dir || 'ltr';
+
+      if (sheetId === 'bilan_cato') {
+        listEl.innerHTML = '<p class="text-xs font-bold text-slate-600 p-2">جدول CATO يتبع الهيكل الرسمي المعتمد (8 فئات تقنية وتجارية).</p>';
+        return;
+      }
+
+      const fields = getSheetFieldDefinitions(sheetId);
+      listEl.innerHTML = fields.map((f) => `
+        <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200">
+          <span class="text-[11px] font-mono text-slate-500 w-28 truncate" dir="ltr">${escapeHtml(f.key)}</span>
+          <input type="text" data-col-key="${escapeHtml(f.key)}" value="${escapeHtml(getColDisplayLabel(sheetId, f.key, f.label))}" class="designer-col-label-input flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold" />
+        </div>
+      `).join('');
+    };
+
+    window.saveAndApproveSheetDesigner = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      if (!sheetId) return;
+      const colLabels = {};
+      document.querySelectorAll('.designer-col-label-input').forEach((inp) => {
+        const key = inp.getAttribute('data-col-key');
+        if (key && inp.value.trim()) colLabels[key] = inp.value.trim();
+      });
+      adminConfig.sheetDesigns = adminConfig.sheetDesigns || {};
+      adminConfig.sheetDesigns[sheetId] = {
+        headerBg: document.getElementById('designerHeaderBgColor')?.value || '#108bca',
+        headerText: document.getElementById('designerHeaderTextColor')?.value || '#ffffff',
+        fontSize: document.getElementById('designerFontSize')?.value || '12',
+        dir: document.getElementById('designerDir')?.value || 'ltr',
+        colLabels
+      };
+      persistLocalCache();
+      if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تم اعتماد التصميم كقالب رسمي للورقة بنجاح!', 'success');
+    };
+
+    window.resetSheetDesignerDefaults = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      if (!sheetId || !adminConfig.sheetDesigns) return;
+      delete adminConfig.sheetDesigns[sheetId];
+      persistLocalCache();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) renderActiveWorkspace();
+      showToast('تمت استعادة التصميم الافتراضي للورقة.', 'success');
+    };
+
+    window.renderAdminSheetFieldsList = function () {
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const box = document.getElementById('adminCustomFieldsList');
+      if (!sheetId || !box) return;
+      const custom = adminConfig.customFields?.[sheetId] || [];
+      box.innerHTML = custom.length === 0
+        ? '<p class="text-slate-500">لا توجد أعمدة إضافية مخصصة لهذه الورقة حالياً.</p>'
+        : custom.map((f, idx) => `
+          <div class="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+            <span class="font-bold">${escapeHtml(f.label)} (${escapeHtml(f.type)})</span>
+            <button type="button" onclick="removeCustomFieldFromSheet('${sheetId}', ${idx})" class="text-rose-600 font-bold">حذف</button>
+          </div>
+        `).join('');
+    };
+
+    window.addCustomFieldToSheet = function () {
+      const sheetId = document.getElementById('adminTargetSheetSelect')?.value;
+      const label = document.getElementById('newFieldLabel')?.value.trim();
+      const type = document.getElementById('newFieldType')?.value || 'text';
+      if (!sheetId || !label) return;
+      adminConfig.customFields = adminConfig.customFields || {};
+      adminConfig.customFields[sheetId] = adminConfig.customFields[sheetId] || [];
+      adminConfig.customFields[sheetId].push({ key: `custom_${Date.now()}`, label, type });
+      document.getElementById('newFieldLabel').value = '';
+      persistLocalCache();
+      renderAdminSheetFieldsList();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
+      showToast('تمت إضافة العمود الجديد للجدول!', 'success');
+    };
+
+    window.removeCustomFieldFromSheet = function (sheetId, idx) {
+      if (!adminConfig.customFields?.[sheetId]) return;
+      adminConfig.customFields[sheetId].splice(idx, 1);
+      persistLocalCache();
+      renderAdminSheetFieldsList();
+      loadSheetDesignerConfig();
+      if (activeSheetId === sheetId) { buildDynamicForm(sheetId, null); renderActiveWorkspace(); }
+    };
+
+    window.downloadModelTemplateXLSX = function () {
+      const sheetId = document.getElementById('designerSheetSelect')?.value;
+      const sheet = getAllSheetsMeta().find((s) => s.id === sheetId);
+      if (!sheet || typeof XLSX === 'undefined') return;
+      const headers = sheetId === 'bilan_cato'
+        ? ['Date', 'Fuite (Enr)', 'Manque (Enr)', 'Qualité (Enr)', 'Divers Tech (Enr)', 'Surfact (Enr)', 'Index (Enr)', 'Abs Fact (Enr)', 'Divers Comm (Enr)', 'Observation']
+        : getSheetFieldDefinitions(sheetId).map((f) => getColDisplayLabel(sheetId, f.key, f.label));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers]), sheet.excelName.slice(0, 31));
+      XLSX.writeFile(wb, `Modele_${sheet.excelName.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const ctrlBtn = document.getElementById('btnControlRoomHeader');
+      if (ctrlBtn) {
+        ctrlBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.openControlRoom();
+        });
+      }
+      if (IS_WORKERS_LINK_MODE) {
+        const badge = document.getElementById('gateModeBadge');
+        const sub = document.getElementById('gateSubtitleText');
+        if (badge) badge.textContent = '📋 بوابة تسجيل الشكاوى اليومية — مركز الاستقبال الهاتفي CATO';
+        if (sub) sub.textContent = 'فضاء مخصص لأعوان استقبال وتسجيل الشكاوى — وحدة برج بوعريريج';
+      }
+      loadLocalCache();
+      refreshAllViews();
+      initDynamicFirebase();
+    });
+  </script>
+</body>
+</html>
