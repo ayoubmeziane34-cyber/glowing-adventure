@@ -2191,7 +2191,6 @@
       if (btn) btn.textContent = isFormCollapsed ? 'إظهار النموذج' : 'طي النموذج';
     };
 
-    // ==================== TABLE RENDERERS (WITH EMPTY MONTH STRUCTURE) ====================
     function renderEmptyMonthStructuredRow(colSpanCount) {
       return `
         <tr class="bg-slate-50/70">
@@ -2208,13 +2207,6 @@
       document.getElementById('officialDocTitleFr').textContent = sheet.excelName;
       document.getElementById('officialDocTitleAr').textContent = sheet.titleAr;
       document.getElementById('officialPeriodBadge').textContent = getFormattedPeriodLabel();
-
-      const btnModeDetail = document.getElementById('btnModeDetail');
-      const btnModeTrimest = document.getElementById('btnModeTrimest');
-      if (btnModeDetail && btnModeTrimest) {
-        btnModeDetail.className = subViewMode === 'detail' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
-        btnModeTrimest.className = subViewMode === 'trimest' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
-      }
 
       const container = document.getElementById('officialTableContainer');
       if (sheet.id === 'bilan_cato') renderBilanCatoTable(container);
@@ -2236,17 +2228,12 @@
 
       if (table) {
         table.classList.add('data-table');
-        const listCount = (sheet.id === 'bilan_trimest' ? filterByDateAndKeyword('bilan_cato', false) : filterByDateAndKeyword(sheet.id, true)).length;
         document.getElementById('tableToolbar').innerHTML = `
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-extrabold text-slate-800">الجدول الرسمي المعتمد</span>
-            <span class="badge badge-blue">${listCount} سجل</span>
-          </div>
+          <span class="text-xs font-extrabold">الجدول الرسمي المعتمد</span>
           <div class="flex flex-wrap gap-2">
-            ${sheet.id !== 'bilan_trimest' ? `<button type="button" class="admin-only-el btn btn-danger btn-sm" onclick="confirmClearCurrentSheetData()">🗑️ تفريغ هذا الجدول</button>` : ''}
-            <button type="button" class="admin-only-el btn btn-outline btn-sm text-sky-700" onclick="cleanImportedNoiseRows()">🧹 تنظيف الترويسات والأشهر</button>
             <button type="button" class="btn btn-success btn-sm" onclick="toggleMonthlyInlineExcelMode()">وضع جدول Excel المباشر للشهر</button>
             <button type="button" class="admin-only-el btn btn-outline btn-sm" onclick="openExcelLabForCurrentSheet()">ورقة Excel الحرة</button>
+            <button type="button" class="admin-only-el btn btn-danger btn-sm" onclick="confirmClearCurrentSheetData()">🗑️ تفريغ هذا الجدول</button>
           </div>
         `;
         const lockToReclamations = IS_WORKERS_LINK_MODE || (currentUserProfile && !isMasterAdmin(firebaseUser) && currentUserProfile.role !== 'admin');
@@ -2255,6 +2242,160 @@
         }
       }
     };
+
+    function renderBilanCatoTable(container) {
+      const list = filterByDateAndKeyword('bilan_cato', true);
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const regTotals = {}, trtTotals = {};
+      keys.forEach((k) => {
+        regTotals[k] = list.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
+        trtTotals[k] = list.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
+      });
+      const totalReg = keys.reduce((s, k) => s + regTotals[k], 0);
+      const totalTrt = keys.reduce((s, k) => s + trtTotals[k], 0);
+      const rate = totalReg > 0 ? ((totalTrt / totalReg) * 100).toFixed(1) : '0.0';
+      const obsCombined = list.map((r) => r.data.observation).filter(Boolean).join(' | ');
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs sm:text-sm" dir="ltr">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th rowspan="2" class="p-2.5 text-center w-44">Unité</th>
+              <th colspan="4" class="p-2 text-center">Réclamation technique</th>
+              <th colspan="4" class="p-2 text-center">Doléance Commerciale</th>
+              <th rowspan="2" class="p-2.5 text-center">Observation</th>
+            </tr>
+            <tr class="bg-[#0b6ea1] text-white font-bold text-xs">
+              <th class="p-2">Fuite</th><th class="p-2">Manque d'eau</th><th class="p-2">Qualité</th><th class="p-2">Divers</th>
+              <th class="p-2">Surfacturation</th><th class="p-2">Erreur index</th><th class="p-2">Absence facture</th><th class="p-2">Divers</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="bg-white font-bold">
+              <td class="p-2.5 font-extrabold bg-slate-50">Nombre enregistré</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold">${regTotals[k]}</td>`).join('')}
+              <td rowspan="3" class="p-2.5 text-right align-top text-xs" dir="rtl">${escapeHtml(obsCombined || '—')}</td>
+            </tr>
+            <tr class="bg-emerald-50/40 font-bold">
+              <td class="p-2.5 font-extrabold bg-emerald-50">Nombre traité</td>
+              ${keys.map((k) => `<td class="p-2.5 text-center font-extrabold text-emerald-800">${trtTotals[k]}</td>`).join('')}
+            </tr>
+            <tr class="bg-[#e6f4fb] font-extrabold">
+              <td class="p-2.5 text-[#0b6ea1]">Total</td>
+              <td colspan="4" class="p-2.5 text-center">Enregistrées : ${totalReg}</td>
+              <td colspan="4" class="p-2.5 text-center text-emerald-800">Traitées : ${totalTrt} (${rate}%)</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      const logBox = document.getElementById('catoDailyLogTableContainer');
+      const badge = document.getElementById('catoDailyCountBadge');
+      if (badge) badge.textContent = `${list.length} يوم`;
+      if (logBox) {
+        logBox.innerHTML = list.map((r, i) => `
+          <div class="flex items-center justify-between border-b p-2 text-xs">
+            <span class="font-bold">${i + 1}. ${r.data.date} — ${escapeHtml(r.data.observation || '')}</span>
+            <div class="flex gap-1">
+              <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+              <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderBilanTrimestTable(container) {
+      const year = document.getElementById('trimestYearSelect')?.value || '2026';
+      const catoYear = records.filter((r) => r.sheetId === 'bilan_cato' && (r.data?.date || '').startsWith(year));
+      const keys = ['fuite', 'manque', 'qualite', 'divers_tech', 'surfact', 'index', 'abs_fact', 'divers_comm'];
+      const monthly = MONTHS_FR.map((m) => {
+        const ym = `${year}-${m.num}`;
+        const mRecs = catoYear.filter((r) => (r.data?.date || '').startsWith(ym));
+        const vals = {};
+        let enr = 0, trt = 0;
+        keys.forEach((k) => {
+          vals[k] = mRecs.reduce((s, r) => s + Number(r.data[`reg_${k}`] || 0), 0);
+          enr += vals[k];
+          trt += mRecs.reduce((s, r) => s + Number(r.data[`trt_${k}`] || 0), 0);
+        });
+        return { ...m, ym, enr, trt, vals };
+      });
+      let rowsHtml = '';
+      for (let q = 1; q <= 4; q++) {
+        const qSlice = monthly.filter((m) => m.q === q);
+        qSlice.forEach((m) => {
+          rowsHtml += `<tr><td class="p-2 font-bold">${m.name}</td><td class="p-2 text-center font-bold">${m.enr}</td><td class="p-2 text-center font-bold">${m.trt}</td>${keys.map((k) => `<td class="p-2 text-center">${m.vals[k]}</td>`).join('')}<td class="p-1"><input type="text" value="${escapeHtml(monthObsMap[m.ym] || '')}" onchange="saveMonthObs('${m.ym}', this.value)" class="w-full text-xs border-b" /></td></tr>`;
+        });
+        const qEnr = qSlice.reduce((s, m) => s + m.enr, 0);
+        const qTrt = qSlice.reduce((s, m) => s + m.trt, 0);
+        rowsHtml += `<tr class="bg-[#e6f4fb] font-extrabold"><td class="p-2">Total T${q}</td><td class="p-2 text-center">${qEnr}</td><td class="p-2 text-center">${qTrt}</td>${keys.map((k) => `<td class="p-2 text-center">${qSlice.reduce((s, m) => s + m.vals[k], 0)}</td>`).join('')}<td></td></tr>`;
+      }
+      container.innerHTML = `<table class="excel-grid text-xs" dir="ltr"><thead><tr class="bg-[#108bca] text-white font-extrabold"><th class="p-2">Période</th><th class="p-2">Enregistré</th><th class="p-2">Traité</th><th class="p-2">Fuite</th><th class="p-2">Manque</th><th class="p-2">Qualité</th><th class="p-2">Div.Tech</th><th class="p-2">Surfact</th><th class="p-2">Index</th><th class="p-2">Abs.Fact</th><th class="p-2">Div.Comm</th><th class="p-2">Obs</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }
+
+    window.toggleReclamationStatusQuick = function (id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      const cur = rec.data?.statut || '';
+      const isDone = cur.includes('Traitée');
+      rec.data.statut = isDone ? 'En cours (قيد المعالجة)' : 'Traitée (معالجة)';
+      if (!isDone && !rec.data.date_traitement) rec.data.date_traitement = getTodayStr();
+      rec.updatedAt = Date.now();
+      saveRecordToStore(rec);
+      showToast(isDone ? 'تمت إعادة الشكوى إلى قيد المعالجة.' : 'تم تأكيد معالجة الشكوى بنجاح!', 'success');
+    };
+
+    function renderRegistreReclamationsTable(container, sheet) {
+      const list = filterByDateAndKeyword('registre_reclamations', true);
+      const isFr = adminConfig.reclamationsLang === 'fr';
+      const fields = getSheetFieldDefinitions('registre_reclamations').filter((f) => !f.hideInPrint);
+      const total = list.length;
+      const doneCount = list.filter((r) => (r.data?.statut || '').includes('Traitée')).length;
+      const pendingCount = total - doneCount;
+
+      const kpiStrip = document.getElementById('reclamationsKpiStrip');
+      if (kpiStrip) {
+        kpiStrip.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-3 text-center"><p class="text-[11px] font-bold text-slate-500">إجمالي الشكاوى</p><p class="text-lg font-extrabold text-[#108bca]">${total}</p></div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3 text-center"><p class="text-[11px] font-bold text-amber-700">قيد المعالجة</p><p class="text-lg font-extrabold text-amber-600">${pendingCount}</p></div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-3 text-center"><p class="text-[11px] font-bold text-emerald-700">تمت المعالجة</p><p class="text-lg font-extrabold text-emerald-600">${doneCount}</p></div>
+          <div class="bg-white rounded-xl border border-sky-200 p-3 text-center"><p class="text-[11px] font-bold text-sky-700">نسبة المعالجة</p><p class="text-lg font-extrabold text-sky-700">${total > 0 ? Math.round((doneCount / total) * 100) : 0}%</p></div>
+        `;
+      }
+
+      container.innerHTML = `
+        <table class="excel-grid text-xs" dir="${isFr ? 'ltr' : 'rtl'}">
+          <thead>
+            <tr class="bg-[#108bca] text-white font-extrabold">
+              <th class="p-2 text-center">${isFr ? 'N°' : '#'}</th>
+              ${fields.map((f) => `<th class="p-2.5 text-center">${escapeHtml(isFr ? (f.labelFr || f.label) : getColDisplayLabel(sheet.id, f.key, f.label))}</th>`).join('')}
+              <th class="no-print p-2.5 text-center">${isFr ? 'Actions' : 'إجراءات'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0 ? renderEmptyMonthStructuredRow(fields.length + 2) : list.map((r, idx) => {
+              const isDone = (r.data?.statut || '').includes('Traitée');
+              return `
+                <tr class="${isDone ? 'bg-emerald-50/40' : ''}">
+                  <td class="p-2 text-center font-bold">${idx + 1}</td>
+                  ${fields.map((f) => {
+                    const v = String(r.data?.[f.key] ?? '');
+                    if (f.key === 'statut') {
+                      return `<td class="p-2 text-center"><button type="button" onclick="toggleReclamationStatusQuick('${r.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${isDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${escapeHtml(v)}</button></td>`;
+                    }
+                    return `<td class="p-2 text-center font-semibold">${escapeHtml(v)}</td>`;
+                  }).join('')}
+                  <td class="no-print p-2 text-center whitespace-nowrap">
+                    <button type="button" onclick="editRecord('${r.id}')" class="p-1 bg-sky-50 rounded">✏️</button>
+                    <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="p-1 bg-rose-50 rounded">🗑️</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
 
     function renderSimpleQuarterlyTable(container, sheet) {
       const year = (globalStartDate || getTodayStr()).slice(0, 4) || '2026';
@@ -2355,11 +2496,40 @@
             `).join('')}
           </tbody>
           <tfoot>
-            <tr class="bg-[#e6f4fb] font-extrabold">
-              <td colspan="${fields.length + 2}" class="p-2.5 text-center">${extraSummary}</td>
+            <tr class="bg-[#e6f4fb] font-extrabold text-[#0b6ea1]">
+              <td colspan="${fields.length + 2}" class="p-2.5 text-center">${escapeHtml(extraSummary)}</td>
             </tr>
           </tfoot>
         </table>
+      `;
+    }
+
+    function renderMonthlyInlineExcelTable() {
+      const tbl = document.getElementById('monthlyInlineExcelTable');
+      if (!tbl || !activeSheetId) return;
+      if (activeSheetId === 'bilan_cato') {
+        const catoCols = [
+          { key: 'date', label: 'Date' },
+          { key: 'reg_fuite', label: 'Fuite (Enr)' }, { key: 'trt_fuite', label: 'Fuite (Trt)' },
+          { key: 'reg_manque', label: 'Manque (Enr)' }, { key: 'trt_manque', label: 'Manque (Trt)' },
+          { key: 'reg_qualite', label: 'Qualité (Enr)' }, { key: 'trt_qualite', label: 'Qualité (Trt)' },
+          { key: 'reg_divers_tech', label: 'Div.Tech (Enr)' }, { key: 'trt_divers_tech', label: 'Div.Tech (Trt)' },
+          { key: 'reg_surfact', label: 'Surfact (Enr)' }, { key: 'trt_surfact', label: 'Surfact (Trt)' },
+          { key: 'reg_index', label: 'Index (Enr)' }, { key: 'trt_index', label: 'Index (Trt)' },
+          { key: 'reg_abs_fact', label: 'Abs.Fact (Enr)' }, { key: 'trt_abs_fact', label: 'Abs.Fact (Trt)' },
+          { key: 'reg_divers_comm', label: 'Div.Comm (Enr)' }, { key: 'trt_divers_comm', label: 'Div.Comm (Trt)' },
+          { key: 'observation', label: 'Observation' }
+        ];
+        tbl.innerHTML = `
+          <thead><tr class="bg-[#108bca] text-white"><th>#</th>${catoCols.map((c) => `<th class="p-2 whitespace-nowrap">${escapeHtml(c.label)}</th>`).join('')}</tr></thead>
+          <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${catoCols.map((c, idx) => `<td><input type="text" data-r="${r}" data-c="${idx}" value="${escapeHtml(row.cells[idx] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${idx}]=this.value" onpaste="handleInlineMonthPaste(event, ${r}, ${idx})" class="w-full min-w-[75px] px-1.5 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
+        `;
+        return;
+      }
+      const fields = getSheetFieldDefinitions(activeSheetId);
+      tbl.innerHTML = `
+        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" data-r="${r}" data-c="${c}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" onpaste="handleInlineMonthPaste(event, ${r}, ${c})" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
       `;
     }
 
@@ -2381,31 +2551,22 @@
       const anchor = getActiveMonthAnchorDate();
       const ym = anchor.slice(0, 7);
       if (titleEl) {
-        titleEl.textContent = `${sheet?.excelName || ''} — إدخال مباشر لشهر (${ym})`;
+        titleEl.textContent = `${sheet?.excelName || ''} — إدخال مباشر لشهر (${ym}) (الصق من Excel في الخانة الأولى)`;
       }
 
       if (activeSheetId === 'bilan_cato') {
-        const catoCols = [
-          { key: 'date', label: 'Date' },
-          { key: 'reg_fuite', label: 'Fuite (Enr)' }, { key: 'trt_fuite', label: 'Fuite (Trt)' },
-          { key: 'reg_manque', label: 'Manque (Enr)' }, { key: 'trt_manque', label: 'Manque (Trt)' },
-          { key: 'reg_qualite', label: 'Qualité (Enr)' }, { key: 'trt_qualite', label: 'Qualité (Trt)' },
-          { key: 'reg_divers_tech', label: 'Div.Tech (Enr)' }, { key: 'trt_divers_tech', label: 'Div.Tech (Trt)' },
-          { key: 'reg_surfact', label: 'Surfact (Enr)' }, { key: 'trt_surfact', label: 'Surfact (Trt)' },
-          { key: 'reg_index', label: 'Index (Enr)' }, { key: 'trt_index', label: 'Index (Trt)' },
-          { key: 'reg_abs_fact', label: 'Abs.Fact (Enr)' }, { key: 'trt_abs_fact', label: 'Abs.Fact (Trt)' },
-          { key: 'reg_divers_comm', label: 'Div.Comm (Enr)' }, { key: 'trt_divers_comm', label: 'Div.Comm (Trt)' },
-          { key: 'observation', label: 'Observation' }
+        const catoKeys = [
+          'date', 'reg_fuite', 'trt_fuite', 'reg_manque', 'trt_manque',
+          'reg_qualite', 'trt_qualite', 'reg_divers_tech', 'trt_divers_tech',
+          'reg_surfact', 'trt_surfact', 'reg_index', 'trt_index',
+          'reg_abs_fact', 'trt_abs_fact', 'reg_divers_comm', 'trt_divers_comm', 'observation'
         ];
         const list = filterByDateAndKeyword('bilan_cato', false);
-        inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: catoCols.map((c) => String(r.data?.[c.key] ?? '')) }));
+        inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: catoKeys.map((k) => String(r.data?.[k] ?? '')) }));
         while (inlineMonthMatrix.length < 4) {
-          inlineMonthMatrix.push({ id: null, cells: catoCols.map((c) => (c.key === 'date' ? anchor : (c.key === 'observation' ? '' : '0'))) });
+          inlineMonthMatrix.push({ id: null, cells: catoKeys.map((k) => (k === 'date' ? anchor : (k === 'observation' ? '' : '0'))) });
         }
-        document.getElementById('monthlyInlineExcelTable').innerHTML = `
-          <thead><tr class="bg-[#108bca] text-white"><th>#</th>${catoCols.map((c) => `<th class="p-2 whitespace-nowrap">${escapeHtml(c.label)}</th>`).join('')}</tr></thead>
-          <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${catoCols.map((c, idx) => `<td><input type="text" data-r="${r}" data-c="${idx}" value="${escapeHtml(row.cells[idx] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${idx}]=this.value" onpaste="handleInlineMonthPaste(event, ${r}, ${idx})" class="w-full min-w-[75px] px-1.5 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
-        `;
+        renderMonthlyInlineExcelTable();
         return;
       }
 
@@ -2413,10 +2574,7 @@
       const list = filterByDateAndKeyword(activeSheetId, false);
       inlineMonthMatrix = list.map((r) => ({ id: r.id, cells: fields.map((f) => String(r.data?.[f.key] ?? '')) }));
       while (inlineMonthMatrix.length < 6) inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
-      document.getElementById('monthlyInlineExcelTable').innerHTML = `
-        <thead><tr class="bg-[#108bca] text-white"><th>#</th>${fields.map((f) => `<th class="p-2 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
-        <tbody>${inlineMonthMatrix.map((row, r) => `<tr><td class="p-1 text-center font-bold">${r + 1}</td>${fields.map((f, c) => `<td><input type="text" data-r="${r}" data-c="${c}" value="${escapeHtml(row.cells[c] ?? '')}" oninput="inlineMonthMatrix[${r}].cells[${c}]=this.value" onpaste="handleInlineMonthPaste(event, ${r}, ${c})" class="w-full min-w-[95px] px-2 py-1 text-xs border-0 focus:bg-sky-50" /></td>`).join('')}</tr>`).join('')}</tbody>
-      `;
+      renderMonthlyInlineExcelTable();
     };
 
     window.handleInlineMonthPaste = function (event, startRow, startCol) {
@@ -2459,8 +2617,7 @@
         }
       });
 
-      isMonthlyInlineExcelActive = false;
-      toggleMonthlyInlineExcelMode();
+      renderMonthlyInlineExcelTable();
       showToast(`تم لصق وتوزيع ${rows.length} صف في الجدول بنجاح!`, 'success');
     }
 
@@ -3013,8 +3170,7 @@
         const fields = getSheetFieldDefinitions(activeSheetId);
         inlineMonthMatrix.push({ id: null, cells: fields.map((f) => (f.key === 'date' ? anchor : '')) });
       }
-      isMonthlyInlineExcelActive = false;
-      toggleMonthlyInlineExcelMode();
+      renderMonthlyInlineExcelTable();
     };
 
     window.saveInlineMonthExcelRows = function () {
